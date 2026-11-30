@@ -25,19 +25,30 @@ enum AppConfig {
     }
 }
 
+/// Identifiant public TelemetryDeck (Info.plist) ; vide = pas de statistiques.
+extension AppConfig {
+    static var telemetryAppID: String {
+        (Bundle.main.object(forInfoDictionaryKey: "TelemetryDeckAppID") as? String) ?? ""
+    }
+}
+
 /// Services branchés sur le serveur (import par photo, consentements). Sans configuration, ils renvoient une erreur claire.
 struct AppServices {
     let importService: any WorkoutImportService
     let consentService: any ConsentService
+    let analytics: any AnalyticsService
 
     static func live() -> AppServices {
+        let appID = AppConfig.telemetryAppID
+        let analytics: any AnalyticsService = appID.isEmpty ? NoAnalytics() : TelemetryDeckAnalytics(appID: appID)
         guard let config = AppConfig.supabase else {
-            return AppServices(importService: UnavailableServices(), consentService: UnavailableServices())
+            return AppServices(importService: UnavailableServices(), consentService: UnavailableServices(), analytics: analytics)
         }
         let client = SupabaseClient(config: config, store: KeychainAuthSessionStore())
         return AppServices(
             importService: SupabaseWorkoutImportService(client: client),
-            consentService: SupabaseConsentService(client: client)
+            consentService: SupabaseConsentService(client: client),
+            analytics: analytics
         )
     }
 }
@@ -63,8 +74,10 @@ struct RootView: View {
     @State private var selected: Workout?
     @State private var showImport = false
     @State private var importModel: PhotoImportViewModel
+    private let analytics: any AnalyticsService
 
     init(store: LibraryStore = .live(), services: AppServices = .live()) {
+        analytics = services.analytics
         _store = State(initialValue: store)
         _importModel = State(initialValue: PhotoImportViewModel(service: services.importService, consent: services.consentService))
     }
@@ -73,8 +86,8 @@ struct RootView: View {
         TabView(selection: $tab) {
             HomeView(
                 store: store,
-                onNewWorkout: { importModel.reset(); showImport = true },
-                onOpen: { selected = $0 },
+                onNewWorkout: openImport,
+                onOpen: start,
                 onSeeAll: { tab = .activities },
                 onSeeHistory: { tab = .history }
             )
@@ -91,17 +104,22 @@ struct RootView: View {
         }
         .tint(DS.Colors.accentPurple)
         .preferredColorScheme(.light)
-        .task { await store.load() }
+        .task {
+            await store.load()
+            analytics.track(.appLaunched)
+        }
         .sheet(isPresented: $showImport) {
             PhotoImportView(
                 viewModel: importModel,
                 onStart: { workout in
                     Task { await store.save(workout) }
+                    trackImport(workout)
                     showImport = false
-                    selected = workout
+                    start(workout)
                 },
                 onSave: { workout in
                     Task { await store.save(workout) }
+                    trackImport(workout)
                     showImport = false
                 },
                 onClose: { showImport = false }
@@ -110,10 +128,32 @@ struct RootView: View {
         .fullScreenCover(item: $selected) { workout in
             RunHost(
                 workout: workout,
-                onSessionFinished: { record in Task { await store.record(record) } },
+                onSessionFinished: { record in
+                    Task { await store.record(record) }
+                    analytics.track(.workoutFinished(
+                        format: record.workout.format,
+                        durationMinutes: Int(record.duration / 60),
+                        completedSets: record.setResults.isEmpty ? nil : record.completedSets
+                    ))
+                },
                 onClose: { selected = nil }
             )
         }
+    }
+
+    private func openImport() {
+        importModel.reset()
+        analytics.track(.photoImportOpened)
+        showImport = true
+    }
+
+    private func start(_ workout: Workout) {
+        analytics.track(.workoutStarted(format: workout.format, source: workout.source))
+        selected = workout
+    }
+
+    private func trackImport(_ workout: Workout) {
+        if workout.source == .photoImport { analytics.track(.photoImportConfirmed(format: workout.format)) }
     }
 
     /// Liste complète des séances (démo, importées, enregistrées).
@@ -121,10 +161,7 @@ struct RootView: View {
         NavigationStack {
             List {
                 Section {
-                    Button {
-                        importModel.reset()
-                        showImport = true
-                    } label: {
+                    Button(action: openImport) {
                         Label("Importer une séance par photo", systemImage: "camera.viewfinder")
                             .font(.headline)
                     }
@@ -132,7 +169,7 @@ struct RootView: View {
                 }
                 Section("Mes séances") {
                     ForEach(store.workouts) { workout in
-                        Button { selected = workout } label: {
+                        Button { start(workout) } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(workout.name).font(.headline).foregroundStyle(.primary)
                                 Text(Self.subtitle(of: workout)).font(.caption).foregroundStyle(.secondary)

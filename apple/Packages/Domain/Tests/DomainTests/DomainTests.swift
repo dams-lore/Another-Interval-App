@@ -216,3 +216,22 @@ import Domain
         #expect(ConsentType.aiPhotoImport.currentVersion.isEmpty == false)
     }
 }
+
+@Suite struct AnalyticsEventTests {
+    @Test func eventsCarryOnlyFormatsAndNumbers() {
+        let started = AnalyticsEvent.workoutStarted(format: .emom, source: .photoImport)
+        #expect(started.name == "workout_started")
+        #expect(started.parameters == ["format": "emom", "source": "photoImport"])
+
+        let finished = AnalyticsEvent.workoutFinished(format: .emom, durationMinutes: 30, completedSets: 5)
+        #expect(finished.parameters == ["format": "emom", "duration_minutes": "30", "completed_sets": "5"])
+        #expect(AnalyticsEvent.workoutFinished(format: .forTime, durationMinutes: 9, completedSets: nil).parameters["completed_sets"] == nil)
+        #expect(AnalyticsEvent.photoImportConfirmed(format: .amrap).parameters == ["format": "amrap"])
+    }
+
+    @Test func noAnalyticsDoesNothing() {
+        NoAnalytics().track(.appLaunched)   // ne doit pas planter
+        #expect(AnalyticsEvent.appLaunched.parameters.isEmpty)
+        #expect(AnalyticsEvent.photoImportOpened.name == "photo_import_opened")
+    }
+}

@@ -26,6 +26,7 @@
 | T-019 | Bluetooth : ergomètres Concept2 / FTMS | P2 | à faire | T-018 |
 | T-020 | Bêta 1 (TestFlight) | P0 bêta | bloqué (compte Apple Developer) | T-014 B |
 | T-021 | Écran Home d'après Figma | P1 | en cours | T-017 |
+| T-022 | Statistiques anonymes (TelemetryDeck) + manifeste de confidentialité | P1 | en cours | T-017 |
 
 ## Idées non encore découpées
 - Finir la refonte design Garmin (après T-001)

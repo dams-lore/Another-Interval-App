@@ -24,6 +24,7 @@ let project = Project(
             infoPlist: .extendingDefault(with: [
                 "CFBundleDisplayName": "Another Interval",
                 "UILaunchScreen": [:],
+                "TelemetryDeckAppID": "$(TELEMETRYDECK_APP_ID)",
                 "SupabaseHost": "$(SUPABASE_HOST)",
                 "SupabasePublishableKey": "$(SUPABASE_PUBLISHABLE_KEY)",
             ]),
@@ -38,6 +39,7 @@ let project = Project(
                 .package(product: "DataLayer", type: .runtime),
                 .package(product: "FeaturePhotoImport", type: .runtime),
                 .package(product: "FeatureWorkoutRun", type: .runtime),
+                .external(name: "TelemetryDeck"),
             ],
             settings: appSettings(debug: "Config/Debug.xcconfig", release: "Config/Release.xcconfig")
         ),
