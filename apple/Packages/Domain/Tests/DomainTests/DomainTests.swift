@@ -155,3 +155,49 @@ import Domain
         #expect(decoded == record)
     }
 }
+
+@Suite struct FormattingTests {
+    @Test func shortTimeRoundsDownOrUp() {
+        #expect(TimeFormat.short(253.4) == "4:13")
+        #expect(TimeFormat.short(252.2, roundingUp: true) == "4:13")
+        #expect(TimeFormat.short(-3) == "0:00")
+        #expect(TimeFormat.short(1800) == "30:00")
+    }
+
+    @Test func stepLinesAreReadable() {
+        #expect(StepFormat.line(for: Step(type: .reps, movement: "Burpees Over Row", value: 15)) == "15 Burpees Over Row")
+        #expect(StepFormat.line(for: Step(type: .reps, movement: "Row", value: 20, unit: "cal", notes: "H/F : 20/16")) == "20 cal Row — H/F : 20/16")
+        #expect(StepFormat.line(for: Step(type: .reps, movement: "Row", value: 20, unit: "cal", notes: "H/F : 20/16"), includeNotes: false) == "20 cal Row")
+        #expect(StepFormat.line(for: Step(type: .distance, movement: "Run", value: 400, unit: "m")) == "400 m Run")
+    }
+
+    @Test func recapHeadersDescribeEachFormat() {
+        let step = Step(type: .reps, movement: "Squats", value: 10)
+        let emom = Workout(name: "E", format: .emom, steps: [step], rounds: 6, intervalSeconds: 300)
+        #expect(emom.recapHeader == "EVERY 5:00 × 6 SETS")
+        #expect(Workout(name: "A", format: .amrap, steps: [step], capTime: 720).recapHeader == "AMRAP 12 MIN")
+        #expect(Workout(name: "F", format: .forTime, steps: [step]).recapHeader == "FOR TIME")
+        #expect(Workout(name: "F", format: .forTime, steps: [step], capTime: 600).recapHeader == "FOR TIME · CAP 10 MIN")
+        #expect(Workout(name: "I", format: .intervals, steps: [step], rounds: 4).recapHeader == "FRACTIONNÉ · 4 TOURS")
+    }
+
+    @Test func everyXExplanationMentionsTotalAndUnfinishedSets() {
+        let emom = Workout(name: "E", format: .emom, steps: [Step(type: .reps, movement: "Row", value: 15)], rounds: 6, intervalSeconds: 300)
+        #expect(emom.everyXExplanation.contains("toutes les 5:00"))
+        #expect(emom.everyXExplanation.contains("30:00 au total"))
+        #expect(emom.everyXExplanation.contains("noté non fini"))
+        #expect(emom.recapFootnote == emom.everyXExplanation)
+        #expect(Workout(name: "F", format: .forTime, steps: []).recapFootnote == nil)
+    }
+
+    @Test func defaultIntervalIsSixtySeconds() {
+        #expect(Workout(name: "E", format: .emom).effectiveInterval == 60)
+        #expect(Workout(name: "E", format: .emom, intervalSeconds: -5).effectiveInterval == 60)
+        #expect(Workout(name: "E", format: .emom).setCount == 1)
+    }
+
+    @Test func recapLinesHideNotes() {
+        let workout = Workout(name: "E", format: .emom, steps: [Step(type: .reps, movement: "Row", value: 20, unit: "cal", notes: "H/F : 20/16")])
+        #expect(workout.recapLines == ["20 cal Row"])
+    }
+}

@@ -41,9 +41,4 @@ import TestSupport
         model.reset()
         #expect(model.status == .idle)
     }
-
-    @Test func stepDetailIsReadable() {
-        let step = Step(type: .reps, movement: "Thrusters", value: 21, weight: 43)
-        #expect(PhotoImportView.detail(of: step) == "21 reps · 43 kg")
-    }
 }

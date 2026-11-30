@@ -29,8 +29,8 @@
 |---|---|---|
 | A | Squelette, Domain, TimerEngine, écran de séance, bips/haptics, import photo, parcours Every X, sauvegarde locale + historique (T-010 à T-017) | ✅ testé simulateur ; installé sur iPhone (test) |
 | B | Polish du parcours : page de synthèse avant départ, retours du test iPhone | ⏳ liste de Dams à recueillir |
-| C | Cœur de la bêta : serveur d'import IA (clé hors de l'app, T-002/T-014 option B), consentement IA, politique de confidentialité, TestFlight (CD Codemagic sur tag) | ⏳ bloque toute distribution |
-| D | Fréquence cardiaque par Bluetooth (capteur ou montre qui diffuse la FC), enregistrée dans la séance | ⏳ |
+| C | Cœur de la bêta (**compte Apple Developer non pris au 30/11/2026**, T-020) : serveur d'import IA (clé hors de l'app, T-002/T-014 option B), consentement IA, politique de confidentialité, TestFlight (CD Codemagic sur tag) | ⏳ bloque toute distribution |
+| D | Bluetooth : fréquence cardiaque (T-018), puis ergomètres Concept2 / FTMS (T-019) | ⏳ |
 | E | App Garmin : état du code à vérifier, lien iPhone ↔ montre (T-015), publication Connect IQ | ⏳ après la bêta 1 |
 
 Ordre recommandé : B → D → C → bêta 1 (sans l'app Garmin) → E → bêta 2 (avec Garmin).

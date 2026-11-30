@@ -64,7 +64,7 @@ struct EveryXSetupView: View {
                     }
 
                     card {
-                        Text("DANS CHAQUE SET")
+                        Text(model.workout.recapHeader)
                             .font(.system(size: 12, weight: .bold)).tracking(2)
                             .foregroundStyle(DS.Colors.textSecondary)
                         ForEach(Array(model.stepLines.enumerated()), id: \.offset) { index, line in
@@ -74,7 +74,7 @@ struct EveryXSetupView: View {
                                     .frame(width: 18, alignment: .leading)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(line)
-                                        .font(.system(size: 20, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                                        .font(.system(size: 22, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
                                         .lineLimit(2).minimumScaleFactor(0.7)
                                     if let note = model.stepNote(at: index) {
                                         Text(note).font(.system(size: 13)).foregroundStyle(DS.Colors.textSecondary)

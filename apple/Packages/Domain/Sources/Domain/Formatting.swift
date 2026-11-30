@@ -1,0 +1,70 @@
+import Foundation
+
+/// Formatage du temps (« 4:13 »), partagé par tous les écrans.
+public enum TimeFormat {
+    /// Format court « m:ss ». `roundingUp` : arrondi à la seconde supérieure (temps restant).
+    public static func short(_ seconds: TimeInterval, roundingUp: Bool = false) -> String {
+        let total = Int(max(0, seconds).rounded(roundingUp ? .up : .down))
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+}
+
+/// Texte d'une étape de séance (« 15 Burpees Over Row », « 20 cal Row », « 400 m Run »).
+public enum StepFormat {
+    public static func line(for step: Step, includeNotes: Bool = true) -> String {
+        var amount = number(step.value)
+        switch (step.type, step.unit) {
+        case (.reps, nil), (.reps, "reps"): break
+        case (.reps, let unit?): amount += " \(unit)"
+        case (_, let unit?): amount += " \(unit)"
+        case (_, nil): break
+        }
+        var text = "\(amount) \(step.movement)"
+        if let weight = step.weight { text += " (\(number(weight)) kg)" }
+        if includeNotes, let notes = step.notes, !notes.isEmpty { text += " — \(notes)" }
+        return text
+    }
+
+    private static func number(_ value: Double) -> String {
+        value == value.rounded() ? String(Int(value)) : String(value)
+    }
+}
+
+/// Description d'une séance pour la fiche de synthèse (avant le départ, après un import photo).
+public extension Workout {
+    /// Durée effective d'un intervalle « Every X » (60 s si non précisée).
+    var effectiveInterval: TimeInterval {
+        let value = intervalSeconds ?? 60
+        return value > 0 ? value : 60
+    }
+
+    var setCount: Int { max(1, rounds ?? 1) }
+
+    /// En-tête de la fiche : « EVERY 5:00 × 6 SETS », « AMRAP 12 MIN »…
+    var recapHeader: String {
+        switch format {
+        case .emom:
+            return "EVERY \(TimeFormat.short(effectiveInterval)) × \(setCount) SETS"
+        case .amrap:
+            return "AMRAP \(Int((capTime ?? 0) / 60)) MIN"
+        case .forTime:
+            return capTime.map { "FOR TIME · CAP \(Int($0 / 60)) MIN" } ?? "FOR TIME"
+        case .intervals:
+            return "FRACTIONNÉ · \(setCount) TOURS"
+        }
+    }
+
+    /// Explication du principe « Every X » (durée totale, repos, set non fini).
+    var everyXExplanation: String {
+        let interval = TimeFormat.short(effectiveInterval)
+        let total = TimeFormat.short(effectiveInterval * Double(setCount))
+        return "Un set part toutes les \(interval), \(total) au total. Le temps gagné est ton repos. "
+            + "Si un set n'est pas fini à \(interval), le suivant part quand même et le set est noté non fini."
+    }
+
+    /// Phrase de bas de fiche (uniquement pour « Every X »).
+    var recapFootnote: String? { format == .emom ? everyXExplanation : nil }
+
+    /// Une ligne par étape, sans les remarques (affichées à part).
+    var recapLines: [String] { steps.map { StepFormat.line(for: $0, includeNotes: false) } }
+}

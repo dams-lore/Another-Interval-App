@@ -92,15 +92,6 @@ import TestSupport
     }
 }
 
-@Suite struct StepFormatTests {
-    @Test func formatsRepsCaloriesAndDistances() {
-        #expect(StepFormat.line(for: Step(type: .reps, movement: "Burpees Over Row", value: 15)) == "15 Burpees Over Row")
-        #expect(StepFormat.line(for: Step(type: .reps, movement: "Row", value: 20, unit: "cal")) == "20 cal Row")
-        #expect(StepFormat.line(for: Step(type: .distance, movement: "Run", value: 400, unit: "m")) == "400 m Run")
-        #expect(StepFormat.line(for: Step(type: .reps, movement: "Thrusters", value: 21, weight: 43)) == "21 Thrusters (43 kg)")
-    }
-}
-
 @MainActor @Suite struct EveryXRunTests {
     private func workout() -> Workout {
         Workout(

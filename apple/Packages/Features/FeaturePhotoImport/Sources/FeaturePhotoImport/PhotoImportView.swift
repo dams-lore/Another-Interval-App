@@ -88,29 +88,11 @@ public struct PhotoImportView: View {
     }
 
     private func review(_ workout: Workout) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             Text(workout.name)
-                .font(.system(size: 32, weight: .heavy)).foregroundStyle(DS.Colors.textPrimary)
-            HStack(spacing: 8) {
-                chip(workout.format.rawValue.uppercased())
-                if let cap = workout.capTime { chip("cap \(Int(cap / 60)) min") }
-                if let rounds = workout.rounds { chip("\(rounds) rounds") }
-            }
-            Text("BLOCS DÉTECTÉS")
-                .font(.system(size: 11, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textSecondary)
+                .font(.system(size: 34, weight: .heavy)).tracking(-1).foregroundStyle(DS.Colors.textPrimary)
             ScrollView {
-                VStack(spacing: 8) {
-                    ForEach(workout.steps) { step in
-                        HStack {
-                            Text(step.movement).font(.system(size: 16, weight: .semibold))
-                            Spacer()
-                            Text(Self.detail(of: step)).font(.system(size: 14)).foregroundStyle(DS.Colors.textSecondary)
-                        }
-                        .foregroundStyle(DS.Colors.textPrimary)
-                        .padding(14)
-                        .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.badge))
-                    }
-                }
+                RecapCard(header: workout.recapHeader, lines: workout.recapLines, footnote: workout.recapFootnote)
             }
             Button { onStart(workout) } label: {
                 Text("Lancer la séance")
@@ -130,19 +112,6 @@ public struct PhotoImportView: View {
                 .font(.system(size: 15, weight: .semibold)).foregroundStyle(DS.Colors.textSecondary)
                 .frame(maxWidth: .infinity)
         }
-    }
-
-    private func chip(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 12, weight: .bold)).foregroundStyle(DS.Colors.textSecondary)
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.chip))
-    }
-
-    static func detail(of step: Step) -> String {
-        var parts = ["\(Int(step.value)) \(step.unit ?? (step.type == .reps ? "reps" : ""))"]
-        if let weight = step.weight { parts.append("\(Int(weight)) kg") }
-        return parts.joined(separator: " · ").trimmingCharacters(in: .whitespaces)
     }
 
     private func load(_ item: PhotosPickerItem) async {

@@ -54,13 +54,10 @@ public final class EveryXViewModel {
     // MARK: - Données de la séance
 
     public var steps: [Step] { workout.steps }
-    public var setCount: Int { max(1, workout.rounds ?? 1) }
-    public var interval: TimeInterval {
-        let value = workout.intervalSeconds ?? 60
-        return value > 0 ? value : 60
-    }
+    public var setCount: Int { workout.setCount }
+    public var interval: TimeInterval { workout.effectiveInterval }
     public var totalDuration: TimeInterval { interval * Double(setCount) }
-    public var stepLines: [String] { steps.map { StepFormat.line(for: $0, includeNotes: false) } }
+    public var stepLines: [String] { workout.recapLines }
 
     /// Remarque d'une étape (ex. « H/F : 20/16 »), affichée en petit sur le récap.
     public func stepNote(at index: Int) -> String? {
@@ -252,9 +249,5 @@ public final class EveryXViewModel {
     public var shareText: String { ResultText.share(workout: workout, summary: summary) }
 
     /// Phrase d'explication du récap de départ.
-    public var explanationText: String {
-        "Un set part toutes les \(RunFormat.short(interval)), \(RunFormat.short(totalDuration)) au total. "
-            + "Le temps gagné est ton repos. Si un set n'est pas fini à \(RunFormat.short(interval)), "
-            + "le suivant part quand même et le set est noté non fini."
-    }
+    public var explanationText: String { workout.everyXExplanation }
 }
