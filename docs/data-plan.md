@@ -29,7 +29,7 @@ Plus tard : `integrations` (jetons Strava / Garmin, chiffrés, jamais lisibles p
 Calculées à partir de `sessions` et `set_results` (vues SQL) : moyenne, meilleur set, régularité, progression par mouvement, records. Pas de table séparée au début.
 
 ## Décisions (Dams, 30/11/2026)
-1. **Courbe de FC par session** : à confirmer (recommandé : oui).
+1. **Courbe de FC par session** : oui ✅ — affichée sur toute la séance et **par bloc / set en tapant dessus** (maquette Figma « Session Summary — HR », nœud 36:2).
 2. **GPS** : on n'enregistre pas la trace pour l'instant. ✅
 3. **Comptes anonymes inactifs** : suppression après 12 mois. ✅ À repenser quand l'app est live : email de réactivation (impossible pour un compte anonyme : pas d'adresse, seulement pour les comptes créés avec Apple / email).
 4. **Analytics** : TelemetryDeck (anonyme) pour la bêta. ✅ (recommandation de la spec technique, pas d'un tiers ; alternative plus complète mais plus intrusive : PostHog UE.)
