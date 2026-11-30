@@ -43,6 +43,7 @@ public struct PhotoImportView: View {
             guard let item else { return }
             Task { await load(item) }
         }
+        .task { await viewModel.prepare() }
     }
 
     @ViewBuilder
@@ -56,6 +57,10 @@ public struct PhotoImportView: View {
                     .font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
                 picker(title: "Choisir une photo")
             }
+        case .checking:
+            ProgressView().controlSize(.large).frame(maxWidth: .infinity).padding(.top, 60)
+        case .needsConsent:
+            consentContent
         case .analysing:
             VStack(spacing: 16) {
                 ProgressView().controlSize(.large)
@@ -74,6 +79,32 @@ public struct PhotoImportView: View {
                 Text(message)
                     .font(.system(size: 15)).foregroundStyle(DS.Colors.accentError)
                 picker(title: "Essayer avec une autre photo")
+            }
+        }
+    }
+
+    /// Écran de consentement avant le premier envoi d'une photo à l'IA.
+    private var consentContent: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Avant d'importer")
+                .font(.system(size: 32, weight: .heavy)).foregroundStyle(DS.Colors.textPrimary)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Pour lire ta photo, Another Interval l'envoie à un service d'intelligence artificielle (Anthropic).")
+                Text("La photo n'est pas conservée : elle sert uniquement à reconnaître la séance, puis elle est supprimée.")
+                Text("Tu peux refuser : l'import par photo ne sera alors pas disponible, mais tu pourras toujours utiliser tes séances.")
+            }
+            .font(.system(size: 16)).foregroundStyle(DS.Colors.textSecondary)
+            Button { Task { await viewModel.acceptConsent() } } label: {
+                Text("J'accepte")
+                    .font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity).frame(height: 56)
+                    .background(DS.Colors.accentGreen, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
+            }
+            Button(action: onClose) {
+                Text("Non merci")
+                    .font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.Colors.textPrimary)
+                    .frame(maxWidth: .infinity).frame(height: 48)
+                    .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
             }
         }
     }

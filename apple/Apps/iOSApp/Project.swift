@@ -24,7 +24,8 @@ let project = Project(
             infoPlist: .extendingDefault(with: [
                 "CFBundleDisplayName": "Another Interval",
                 "UILaunchScreen": [:],
-                "AnthropicAPIKey": "$(ANTHROPIC_API_KEY)",
+                "SupabaseHost": "$(SUPABASE_HOST)",
+                "SupabasePublishableKey": "$(SUPABASE_PUBLISHABLE_KEY)",
             ]),
             sources: ["Sources/**"],
             resources: ["Resources/**"],

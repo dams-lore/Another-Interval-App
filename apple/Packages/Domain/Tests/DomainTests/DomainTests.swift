@@ -208,3 +208,11 @@ import Domain
         #expect(workout.recapLines == ["20 cal Row"])
     }
 }
+
+@Suite struct ConsentTests {
+    @Test func consentTypesUseServerNames() {
+        #expect(ConsentType.aiPhotoImport.rawValue == "ai_photo_import")
+        #expect(ConsentType.analytics.rawValue == "analytics")
+        #expect(ConsentType.aiPhotoImport.currentVersion.isEmpty == false)
+    }
+}

@@ -16,10 +16,41 @@ struct AnotherIntervalApp: App {
     }
 }
 
-/// Clé de développement lue dans Info.plist (remplie depuis Config/Secrets.xcconfig, jamais commitée).
+/// Adresse du serveur (Supabase) lue dans Info.plist ; remplie depuis Config/*.xcconfig.
 enum AppConfig {
-    static var anthropicKey: String {
-        (Bundle.main.object(forInfoDictionaryKey: "AnthropicAPIKey") as? String) ?? ""
+    static var supabase: SupabaseConfig? {
+        let host = (Bundle.main.object(forInfoDictionaryKey: "SupabaseHost") as? String) ?? ""
+        let key = (Bundle.main.object(forInfoDictionaryKey: "SupabasePublishableKey") as? String) ?? ""
+        return SupabaseConfig(host: host, publishableKey: key)
+    }
+}
+
+/// Services branchés sur le serveur (import par photo, consentements). Sans configuration, ils renvoient une erreur claire.
+struct AppServices {
+    let importService: any WorkoutImportService
+    let consentService: any ConsentService
+
+    static func live() -> AppServices {
+        guard let config = AppConfig.supabase else {
+            return AppServices(importService: UnavailableServices(), consentService: UnavailableServices())
+        }
+        let client = SupabaseClient(config: config, store: KeychainAuthSessionStore())
+        return AppServices(
+            importService: SupabaseWorkoutImportService(client: client),
+            consentService: SupabaseConsentService(client: client)
+        )
+    }
+}
+
+struct UnavailableServices: WorkoutImportService, ConsentService {
+    func importWorkout(imageData: Data, mimeType: String) async throws -> Workout {
+        throw DomainError.validation("Le serveur n'est pas configuré.")
+    }
+    func hasConsent(_ type: ConsentType) async throws -> Bool {
+        throw DomainError.validation("Le serveur n'est pas configuré.")
+    }
+    func grant(_ type: ConsentType) async throws {
+        throw DomainError.validation("Le serveur n'est pas configuré.")
     }
 }
 
@@ -31,12 +62,11 @@ struct RootView: View {
     @State private var tab: AppTab = .home
     @State private var selected: Workout?
     @State private var showImport = false
-    @State private var importModel = PhotoImportViewModel(
-        service: PhotoWorkoutImportService(client: AnthropicImportClient(apiKey: AppConfig.anthropicKey))
-    )
+    @State private var importModel: PhotoImportViewModel
 
-    init(store: LibraryStore = .live()) {
+    init(store: LibraryStore = .live(), services: AppServices = .live()) {
         _store = State(initialValue: store)
+        _importModel = State(initialValue: PhotoImportViewModel(service: services.importService, consent: services.consentService))
     }
 
     var body: some View {

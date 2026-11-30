@@ -7,6 +7,9 @@ import Domain
 public final class PhotoImportViewModel {
     public enum Status: Equatable {
         case idle
+        case checking
+        /// L'utilisateur doit accepter l'envoi de sa photo à l'IA avant d'importer.
+        case needsConsent
         case analysing
         case review(Workout)
         case failed(String)
@@ -14,9 +17,31 @@ public final class PhotoImportViewModel {
 
     public private(set) var status: Status = .idle
     private let service: any WorkoutImportService
+    private let consent: any ConsentService
 
-    public init(service: any WorkoutImportService) {
+    public init(service: any WorkoutImportService, consent: any ConsentService) {
         self.service = service
+        self.consent = consent
+    }
+
+    /// À l'ouverture de l'écran : demande le consentement s'il n'a pas encore été donné.
+    public func prepare() async {
+        guard status == .idle else { return }
+        status = .checking
+        do {
+            status = try await consent.hasConsent(.aiPhotoImport) ? .idle : .needsConsent
+        } catch {
+            status = .failed(Self.message(for: error))
+        }
+    }
+
+    public func acceptConsent() async {
+        do {
+            try await consent.grant(.aiPhotoImport)
+            status = .idle
+        } catch {
+            status = .failed(Self.message(for: error))
+        }
     }
 
     public func importPhoto(data: Data, mimeType: String = "image/jpeg") async {
@@ -24,6 +49,8 @@ public final class PhotoImportViewModel {
         do {
             let workout = try await service.importWorkout(imageData: data, mimeType: mimeType)
             status = .review(workout)
+        } catch DomainError.consentRequired {
+            status = .needsConsent
         } catch {
             status = .failed(Self.message(for: error))
         }

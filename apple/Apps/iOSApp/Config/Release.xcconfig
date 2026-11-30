@@ -1,2 +1,3 @@
-// Réglages de la version Release : aucune clé embarquée (T-002 / T-014 option B : proxy serveur).
-ANTHROPIC_API_KEY =
+// Réglages de la version Release : serveur de production à renseigner avant la bêta (projet Supabase « prod »).
+SUPABASE_HOST = kxvwahwyvzialljddaes.supabase.co
+SUPABASE_PUBLISHABLE_KEY = sb_publishable_TrEORKmJhvdUgEc5etN_Jg_9H5cPYK1

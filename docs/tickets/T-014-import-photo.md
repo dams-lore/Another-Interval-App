@@ -38,3 +38,11 @@ Différenciateur n°1 du produit : photographier le tableau / la feuille du coac
 - Fonction `import-workout` déployée sur Supabase (projet another-interval-dev) et **testée de bout en bout** avec la photo DARK ZONE : session anonyme -> refus sans consentement (403) -> consentement enregistré -> import réussi (format `emom`, 6 sets, intervalle 300 s, 4 étapes correctes) -> 3 imports acceptés puis refus au 4e (429, quota gratuit) -> l'utilisateur voit ses imports en lecture seule et ne peut pas en écrire (RLS).
 - Coût observé : ~1 860 jetons en entrée et 250 à 350 en sortie par import.
 - Reste : côté app, session anonyme + écran de consentement + appel de la fonction (à la place de l'appel direct avec la clé de dev, à retirer ensuite).
+
+## Branchement de l'app sur le serveur (30/11/2026)
+- Plus aucune clé d'IA dans l'app (le client Anthropic direct et `ANTHROPIC_API_KEY` sont supprimés).
+- `Backend/SupabaseClient` : session anonyme (jetons dans le Trousseau iPhone), consentements, appel de `import-workout` ; reprise automatique si le jeton est refusé.
+- Écran de consentement avant le premier import (« J'accepte » / « Non merci »), enregistré sur le serveur avec la version du texte.
+- Messages clairs : consentement refusé, quota de 3 imports atteint, import désactivé, hors ligne.
+- Adresse du serveur et clé publique dans `Config/Debug.xcconfig` et `Release.xcconfig` (avant la bêta : projet « prod » séparé).
+- Critère de fin : [ ] import d'une photo depuis l'iPhone via le serveur ; [ ] 4e import refusé avec un message clair ; [ ] l'app ne contient plus de clé d'IA.

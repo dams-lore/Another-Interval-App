@@ -92,26 +92,23 @@ import TestSupport
 }
 
 @Suite struct ImportErrorMappingTests {
-    @Test func missingKeyGivesAHelpfulMessage() {
-        let error = PhotoWorkoutImportService.domainError(for: .missingAPIKey)
-        #expect(error == .validation("Clé API manquante : voir le fichier Secrets.xcconfig."))
+    @Test func consentAndQuotaKeepTheirMeaning() {
+        #expect(SupabaseWorkoutImportService.domainError(for: .consentRequired) == .consentRequired)
+        #expect(SupabaseWorkoutImportService.domainError(for: .quotaExceeded) == .quotaExceeded)
+        #expect(SupabaseWorkoutImportService.domainError(for: .notAuthenticated) == .notAuthenticated)
     }
 
-    @Test func unauthorizedMentionsTheKey() {
-        let error = PhotoWorkoutImportService.domainError(for: .http(status: 401, message: "invalid x-api-key"))
-        #expect(error == .validation("Clé API refusée (invalid x-api-key)."))
+    @Test func serverProblemsGiveReadableMessages() {
+        #expect(SupabaseWorkoutImportService.domainError(for: .server("invalid_ai_output"))
+                == .validation("L'IA n'a pas renvoyé une séance lisible. Essaie avec une photo plus nette."))
+        let generic = SupabaseWorkoutImportService.domainError(for: .server("boom"))
+        #expect(generic == .validation("Erreur du serveur (boom). Réessaie."))
+        if case .validation = SupabaseWorkoutImportService.domainError(for: .disabled) {} else { Issue.record("attendu : validation") }
     }
 
     @Test func dateIsFormattedInFrench() {
-        let date = Date(timeIntervalSince1970: 1_700_000_000)   // 14/11/2023 (UTC)
-        #expect(PhotoWorkoutImportService.dateString(date).count == 10)
-    }
-
-    @Test func serviceFailsWithoutAKeyBeforeAnyNetworkCall() async {
-        let service = PhotoWorkoutImportService(client: AnthropicImportClient(apiKey: ""), clock: TestClock())
-        await #expect(throws: DomainError.self) {
-            _ = try await service.importWorkout(imageData: Data([1]), mimeType: "image/jpeg")
-        }
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        #expect(SupabaseWorkoutImportService.dateString(date).count == 10)
     }
 }
 
