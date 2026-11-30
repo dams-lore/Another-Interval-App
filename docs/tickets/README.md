@@ -25,6 +25,7 @@
 | T-018 | Bluetooth : fréquence cardiaque | P1 | à faire | T-017 |
 | T-019 | Bluetooth : ergomètres Concept2 / FTMS | P2 | à faire | T-018 |
 | T-020 | Bêta 1 (TestFlight) | P0 bêta | bloqué (compte Apple Developer) | T-014 B |
+| T-021 | Écran Home d'après Figma | P1 | en cours | T-017 |
 
 ## Idées non encore découpées
 - Finir la refonte design Garmin (après T-001)

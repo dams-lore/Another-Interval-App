@@ -62,4 +62,29 @@ import TestSupport
         let plain = SessionRecord(workout: DemoWorkout.fran, startedAt: Date(), duration: 754)
         #expect(HistoryView.resultText(for: plain) == "12:34")
     }
+
+    @Test func homeStatsSummarizeSessionsAndWorkouts() {
+        let old = SessionRecord(workout: DemoWorkout.fran, startedAt: Date(timeIntervalSince1970: 100), duration: 3_600)
+        let recent = SessionRecord(workout: DemoWorkout.darkZone, startedAt: Date(timeIntervalSince1970: 500), duration: 12_000)
+        let stats = HomeStats(sessions: [old, recent], workouts: DemoWorkout.all)
+        #expect(stats.sessionCount == 2)
+        #expect(stats.totalText == "4h20")          // 15 600 s
+        #expect(stats.workoutCount == DemoWorkout.all.count)
+        #expect(stats.lastSession?.id == recent.id)
+    }
+
+    @Test func homeStatsHandleAnEmptyHistory() {
+        let stats = HomeStats(sessions: [], workouts: [])
+        #expect(stats.lastSession == nil)
+        #expect(stats.totalText == "0 min")
+        let short = HomeStats(sessions: [SessionRecord(workout: DemoWorkout.fran, startedAt: Date(), duration: 2_520)], workouts: [])
+        #expect(short.totalText == "42 min")
+    }
+
+    @Test func greetingFollowsTheHour() {
+        #expect(HomeStats.greeting(hour: 8) == "GOOD MORNING")
+        #expect(HomeStats.greeting(hour: 14) == "GOOD AFTERNOON")
+        #expect(HomeStats.greeting(hour: 21) == "GOOD EVENING")
+        #expect(HomeStats.greeting(hour: 2) == "GOOD EVENING")
+    }
 }

@@ -1,5 +1,6 @@
 import SwiftUI
 import Domain
+import DesignSystem
 import FeatureWorkoutRun
 
 /// Historique des séances effectuées. Une séance « Every X » rouvre son récap set par set.
@@ -20,6 +21,7 @@ struct HistoryView: View {
                     List {
                         ForEach(store.sessions) { record in
                             Button { selected = record } label: { row(record) }
+                                .listRowBackground(DS.Colors.glass)
                         }
                         .onDelete { offsets in
                             let doomed = offsets.map { store.sessions[$0] }
@@ -28,7 +30,9 @@ struct HistoryView: View {
                     }
                 }
             }
-            .navigationTitle("Historique")
+            .scrollContentBackground(.hidden)
+            .background(DS.Colors.backgroundGradient.ignoresSafeArea())
+            .navigationTitle("History")
         }
         .fullScreenCover(item: $selected) { record in
             detail(record)

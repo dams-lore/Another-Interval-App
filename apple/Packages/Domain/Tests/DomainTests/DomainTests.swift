@@ -196,6 +196,13 @@ import Domain
         #expect(Workout(name: "E", format: .emom).setCount == 1)
     }
 
+    @Test func formatLabelsAreShort() {
+        #expect(Workout(name: "A", format: .forTime).formatLabel == "For Time")
+        #expect(Workout(name: "A", format: .amrap).formatLabel == "AMRAP")
+        #expect(Workout(name: "A", format: .intervals).formatLabel == "Intervals")
+        #expect(Workout(name: "A", format: .emom).formatLabel == "Every X")
+    }
+
     @Test func recapLinesHideNotes() {
         let workout = Workout(name: "E", format: .emom, steps: [Step(type: .reps, movement: "Row", value: 20, unit: "cal", notes: "H/F : 20/16")])
         #expect(workout.recapLines == ["20 cal Row"])

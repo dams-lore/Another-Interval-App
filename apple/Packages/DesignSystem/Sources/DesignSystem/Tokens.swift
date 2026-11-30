@@ -22,10 +22,13 @@ public enum DS {
         public static let textFaint = Color(red: 80 / 255, green: 40 / 255, blue: 60 / 255, opacity: 0.22)
         public static let glass = Color.white.opacity(0.35)
         public static let glassSoft = Color.white.opacity(0.25)
+        public static let glassFaint = Color.white.opacity(0.18)
         public static let glassBorder = Color.white.opacity(0.6)
         public static let accentPurple = Color(hex: 0x7050A0)
         public static let accentGreen = Color(hex: 0x5A9E57)
         public static let accentError = Color(hex: 0xE05555)
+        public static let accentBlue = Color(hex: 0x3A6A94)
+        public static let accentOrange = Color(hex: 0xC27C3A)
         /// Fond du mode gym.
         public static let gymBackground = Color(hex: 0xAAEE66)
         /// Fond de l'écran de repos (Every X).
@@ -49,7 +52,10 @@ public enum DS {
     }
 
     public enum Radius {
+        public static let xs: CGFloat = 8
         public static let chip: CGFloat = 20
+        public static let large: CGFloat = 22
+        public static let xl: CGFloat = 24
         public static let badge: CGFloat = 12
         public static let small: CGFloat = 14
         public static let medium: CGFloat = 18

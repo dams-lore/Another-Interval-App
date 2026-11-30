@@ -1,4 +1,5 @@
 import SwiftUI
+import DesignSystem
 import Domain
 import FeatureWorkoutRun
 import FeaturePhotoImport
@@ -24,7 +25,10 @@ enum AppConfig {
 
 /// Écran principal : mes séances (démo + importées + enregistrées) et l'historique.
 struct RootView: View {
+    private enum AppTab: Hashable { case home, activities, history }
+
     @State private var store: LibraryStore
+    @State private var tab: AppTab = .home
     @State private var selected: Workout?
     @State private var showImport = false
     @State private var importModel = PhotoImportViewModel(
@@ -36,12 +40,27 @@ struct RootView: View {
     }
 
     var body: some View {
-        TabView {
-            workoutsTab
-                .tabItem { Label("Séances", systemImage: "list.bullet") }
+        TabView(selection: $tab) {
+            HomeView(
+                store: store,
+                onNewWorkout: { importModel.reset(); showImport = true },
+                onOpen: { selected = $0 },
+                onSeeAll: { tab = .activities },
+                onSeeHistory: { tab = .history }
+            )
+            .tabItem { Label("Home", systemImage: "house.fill") }
+            .tag(AppTab.home)
+
+            activitiesTab
+                .tabItem { Label("Activities", systemImage: "figure.run") }
+                .tag(AppTab.activities)
+
             HistoryView(store: store)
-                .tabItem { Label("Historique", systemImage: "clock") }
+                .tabItem { Label("History", systemImage: "clock") }
+                .tag(AppTab.history)
         }
+        .tint(DS.Colors.accentPurple)
+        .preferredColorScheme(.light)
         .task { await store.load() }
         .sheet(isPresented: $showImport) {
             PhotoImportView(
@@ -67,7 +86,8 @@ struct RootView: View {
         }
     }
 
-    private var workoutsTab: some View {
+    /// Liste complète des séances (démo, importées, enregistrées).
+    private var activitiesTab: some View {
         NavigationStack {
             List {
                 Section {
@@ -78,6 +98,7 @@ struct RootView: View {
                         Label("Importer une séance par photo", systemImage: "camera.viewfinder")
                             .font(.headline)
                     }
+                    .listRowBackground(DS.Colors.glass)
                 }
                 Section("Mes séances") {
                     ForEach(store.workouts) { workout in
@@ -87,6 +108,7 @@ struct RootView: View {
                                 Text(Self.subtitle(of: workout)).font(.caption).foregroundStyle(.secondary)
                             }
                         }
+                        .listRowBackground(DS.Colors.glass)
                     }
                     .onDelete { offsets in
                         let doomed = offsets.map { store.workouts[$0] }
@@ -94,7 +116,9 @@ struct RootView: View {
                     }
                 }
             }
-            .navigationTitle("Another Interval")
+            .scrollContentBackground(.hidden)
+            .background(DS.Colors.backgroundGradient.ignoresSafeArea())
+            .navigationTitle("Activities")
         }
     }
 

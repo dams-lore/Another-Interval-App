@@ -40,6 +40,16 @@ public extension Workout {
 
     var setCount: Int { max(1, rounds ?? 1) }
 
+    /// Nom court du format (« For Time », « AMRAP », « Intervals », « Every X »).
+    var formatLabel: String {
+        switch format {
+        case .forTime: "For Time"
+        case .amrap: "AMRAP"
+        case .intervals: "Intervals"
+        case .emom: "Every X"
+        }
+    }
+
     /// En-tête de la fiche : « EVERY 5:00 × 6 SETS », « AMRAP 12 MIN »…
     var recapHeader: String {
         switch format {
