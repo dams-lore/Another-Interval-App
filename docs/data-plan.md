@@ -37,3 +37,9 @@ Calculées à partir de `sessions` et `set_results` (vues SQL) : moyenne, meille
 ## Ordre de mise en place
 1. Projet Supabase `dev` + tables `profiles`, `ai_imports`, `consents`, `remote_config` + fonction `import-workout` (bêta 1).
 2. Comptes (Sign in with Apple, email), puis `workouts` / `sessions` / `set_results` / `session_hr` + synchronisation (bêta 2).
+
+## État du backend (30/11/2026)
+- Projet **another-interval-dev** (organisation « AnotherIntervalApp », région eu-central-1, compte perso de Dams — à migrer vers le compte pro après la bêta). Réf. : `kxvwahwyvzialljddaes`, URL : `https://kxvwahwyvzialljddaes.supabase.co` (publique).
+- Migration `supabase/migrations/20261130000001_bootstrap_beta1_tables.sql` appliquée : `profiles`, `ai_imports`, `consents`, `remote_config` (RLS sur toutes, aucune alerte de sécurité).
+- Fonction `import-workout` déployée (jeton obligatoire). **À faire par Dams dans le tableau de bord** : (1) secret `ANTHROPIC_API_KEY` (clé dédiée au serveur), (2) activer « Allow anonymous sign-ins » (Authentication → Sign In / Providers).
+- Reste côté app (T-014 option B) : session anonyme, écran de consentement, appel de la fonction à la place de l'appel direct.
