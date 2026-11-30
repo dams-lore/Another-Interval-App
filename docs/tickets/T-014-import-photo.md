@@ -33,3 +33,8 @@ Différenciateur n°1 du produit : photographier le tableau / la feuille du coac
 
 ## Hors périmètre
 - Caméra directe, consentement IA, quota gratuit, stockage de la séance (étapes suivantes).
+
+## Option B : serveur d'import (30/11/2026)
+- Fonction `import-workout` déployée sur Supabase (projet another-interval-dev) et **testée de bout en bout** avec la photo DARK ZONE : session anonyme -> refus sans consentement (403) -> consentement enregistré -> import réussi (format `emom`, 6 sets, intervalle 300 s, 4 étapes correctes) -> 3 imports acceptés puis refus au 4e (429, quota gratuit) -> l'utilisateur voit ses imports en lecture seule et ne peut pas en écrire (RLS).
+- Coût observé : ~1 860 jetons en entrée et 250 à 350 en sortie par import.
+- Reste : côté app, session anonyme + écran de consentement + appel de la fonction (à la place de l'appel direct avec la clé de dev, à retirer ensuite).
