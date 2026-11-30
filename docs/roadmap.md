@@ -23,6 +23,18 @@
 | 10 | Interval score partageable | ⏳ |
 | 11 | Backend + communauté | ⏳ |
 
+## App native (Swift) — plan vers la bêta (30/11/2026)
+> Source : `docs/architecture.md`. L'app Expo reste la référence jusqu'à la parité.
+| Lot | Contenu | Statut |
+|---|---|---|
+| A | Squelette, Domain, TimerEngine, écran de séance, bips/haptics, import photo, parcours Every X, sauvegarde locale + historique (T-010 à T-017) | ✅ testé simulateur ; installé sur iPhone (test) |
+| B | Polish du parcours : page de synthèse avant départ, retours du test iPhone | ⏳ liste de Dams à recueillir |
+| C | Cœur de la bêta : serveur d'import IA (clé hors de l'app, T-002/T-014 option B), consentement IA, politique de confidentialité, TestFlight (CD Codemagic sur tag) | ⏳ bloque toute distribution |
+| D | Fréquence cardiaque par Bluetooth (capteur ou montre qui diffuse la FC), enregistrée dans la séance | ⏳ |
+| E | App Garmin : état du code à vérifier, lien iPhone ↔ montre (T-015), publication Connect IQ | ⏳ après la bêta 1 |
+
+Ordre recommandé : B → D → C → bêta 1 (sans l'app Garmin) → E → bêta 2 (avec Garmin).
+
 ## Non-régression à revalider sur l'iPhone (ex-critères étape 5)
 - [ ] Bip audio audible à 10 s de la fin (du bloc pour Intervals, du cap pour AMRAP), musique non coupée
 - [ ] Haptics perceptibles à 10 s de la fin
