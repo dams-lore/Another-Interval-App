@@ -39,7 +39,7 @@ public struct TitleField: View {
     }
 
     /// Texte sans saut de ligne (collage de plusieurs lignes compris).
-    static func sanitized(_ value: String) -> String {
+    nonisolated static func sanitized(_ value: String) -> String {
         value.replacingOccurrences(of: "\r\n", with: "").replacingOccurrences(of: "\n", with: "")
     }
 }
