@@ -363,12 +363,15 @@ public struct EveryXSummaryView: View {
     let workout: Workout
     let summary: EveryXSummary
     let shareText: String
+    let onRedo: (() -> Void)?
     let onClose: () -> Void
 
-    public init(workout: Workout, summary: EveryXSummary, shareText: String, onClose: @escaping () -> Void) {
+    /// `onRedo` : relance la séance telle quelle (affiché seulement depuis l'historique).
+    public init(workout: Workout, summary: EveryXSummary, shareText: String, onRedo: (() -> Void)? = nil, onClose: @escaping () -> Void) {
         self.workout = workout
         self.summary = summary
         self.shareText = shareText
+        self.onRedo = onRedo
         self.onClose = onClose
     }
 
@@ -396,6 +399,14 @@ public struct EveryXSummaryView: View {
                             actionLabel("Copier le résultat")
                         }
                         Button(action: onClose) { actionLabel("Terminer") }
+                    }
+                    if let onRedo {
+                        Button(action: onRedo) {
+                            Text("↻  Redo")
+                                .font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
+                                .frame(maxWidth: .infinity).frame(height: 64)
+                                .background(DS.Colors.accentGreen, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
+                        }
                     }
                 }
                 .padding(20)

@@ -65,6 +65,13 @@ struct UnavailableServices: WorkoutImportService, ConsentService {
     }
 }
 
+/// Demande de lancement d'une séance ; `isRedo` : relance d'une session passée (n'écrase pas la séance enregistrée).
+struct RunRequest: Identifiable {
+    let id = UUID()
+    let workout: Workout
+    let isRedo: Bool
+}
+
 /// Écran principal : Home et Activities (séances enregistrées + sessions faites).
 struct RootView: View {
     private enum AppTab: Hashable { case home, activities }
@@ -72,7 +79,7 @@ struct RootView: View {
     @State private var store: LibraryStore
     @State private var profile: ProfileStore
     @State private var tab: AppTab = .home
-    @State private var selected: Workout?
+    @State private var running: RunRequest?
     @State private var detail: Workout?
     @State private var viewingSession: SessionRecord?
     @State private var showImport = false
@@ -126,9 +133,9 @@ struct RootView: View {
                 onClose: { showImport = false }
             )
         }
-        .fullScreenCover(item: $selected) { workout in
+        .fullScreenCover(item: $running) { request in
             RunHost(
-                workout: workout,
+                workout: request.workout,
                 onSessionFinished: { record in
                     Task { await store.record(record) }
                     analytics.track(.workoutFinished(
@@ -137,8 +144,11 @@ struct RootView: View {
                         completedSets: record.setResults.isEmpty ? nil : record.completedSets
                     ))
                 },
-                onSave: { saved in Task { await store.save(saved) } },
-                onClose: { selected = nil }
+                // Un « Redo » ne modifie pas la séance enregistrée : la session garde sa propre copie.
+                onSave: { saved in
+                    if !request.isRedo { Task { await store.save(saved) } }
+                },
+                onClose: { running = nil }
             )
         }
         .fullScreenCover(item: $detail) { workout in
@@ -154,11 +164,22 @@ struct RootView: View {
                     detail = nil
                     Task { await store.delete(workout) }
                 },
+                onRedo: { record in
+                    detail = nil
+                    redo(record)
+                },
                 onClose: { detail = nil }
             )
         }
         .fullScreenCover(item: $viewingSession) { record in
-            SessionDetailView(record: record) { viewingSession = nil }
+            SessionDetailView(
+                record: record,
+                onRedo: {
+                    viewingSession = nil
+                    redo(record)
+                },
+                onClose: { viewingSession = nil }
+            )
         }
     }
 
@@ -170,7 +191,13 @@ struct RootView: View {
 
     private func start(_ workout: Workout) {
         analytics.track(.workoutStarted(format: workout.format, source: workout.source))
-        selected = workout
+        running = RunRequest(workout: workout, isRedo: false)
+    }
+
+    /// Relance une session passée telle quelle : mêmes valeurs, nouvelle session enregistrée à part.
+    private func redo(_ record: SessionRecord) {
+        analytics.track(.workoutStarted(format: record.workout.format, source: record.workout.source))
+        running = RunRequest(workout: record.workout, isRedo: true)
     }
 
     private func trackImport(_ workout: Workout) {

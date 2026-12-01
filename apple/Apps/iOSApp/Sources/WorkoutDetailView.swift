@@ -9,6 +9,7 @@ struct WorkoutDetailView: View {
     let onStart: (Workout) -> Void
     let onSave: (Workout) -> Void
     let onDelete: () -> Void
+    let onRedo: (SessionRecord) -> Void
     let onClose: () -> Void
 
     @State private var name: String
@@ -21,6 +22,7 @@ struct WorkoutDetailView: View {
         onStart: @escaping (Workout) -> Void,
         onSave: @escaping (Workout) -> Void,
         onDelete: @escaping () -> Void,
+        onRedo: @escaping (SessionRecord) -> Void,
         onClose: @escaping () -> Void
     ) {
         self.workout = workout
@@ -28,6 +30,7 @@ struct WorkoutDetailView: View {
         self.onStart = onStart
         self.onSave = onSave
         self.onDelete = onDelete
+        self.onRedo = onRedo
         self.onClose = onClose
         _name = State(initialValue: workout.name)
     }
@@ -76,7 +79,14 @@ struct WorkoutDetailView: View {
             Text("Ton historique de sessions reste conservé.")
         }
         .fullScreenCover(item: $openedSession) { record in
-            SessionDetailView(record: record) { openedSession = nil }
+            SessionDetailView(
+                record: record,
+                onRedo: {
+                    openedSession = nil
+                    onRedo(record)
+                },
+                onClose: { openedSession = nil }
+            )
         }
         .onDisappear(perform: commitName)
     }

@@ -120,4 +120,15 @@ import TestSupport
         #expect(ActivitiesView.meta(for: DemoWorkout.amrap, sessionCount: 1) == "3 blocs · 12'00 cap · 1 session")
         #expect(ActivitiesView.meta(for: DemoWorkout.fran, sessionCount: 0).hasSuffix("no session yet"))
     }
+
+    @Test func aRedoRequestKeepsThePastValuesAndIsMarkedAsRedo() {
+        var past = DemoWorkout.darkZone
+        past.steps[0].value = 15            // valeurs de la session passée
+        let record = SessionRecord(workout: past, startedAt: Date(), duration: 900)
+        let request = RunRequest(workout: record.workout, isRedo: true)
+        #expect(request.isRedo)
+        #expect(request.workout.steps[0].value == 15)
+        #expect(request.workout.id == DemoWorkout.darkZone.id)
+        #expect(RunRequest(workout: past, isRedo: false).isRedo == false)
+    }
 }
