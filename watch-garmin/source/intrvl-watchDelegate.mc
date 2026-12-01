@@ -21,6 +21,9 @@ class WorkoutInputDelegate extends WatchUi.InputDelegate {
             _view.startDemo();   // écran d'attente : un tap lance la démo
             return true;
         }
+        if (_view.isDemo()) {
+            return true;   // démo : pas de téléphone, on n'envoie rien
+        }
         if (_view.isEveryX()) {
             // Every X : haut de l'écran = annuler, reste = étape faite
             _comm.sendAction(y < h * 0.2 ? "undo" : "step_done");
@@ -34,7 +37,7 @@ class WorkoutInputDelegate extends WatchUi.InputDelegate {
     }
 
     function onKey(keyEvent as WatchUi.KeyEvent) as Boolean {
-        if (keyEvent.getKey() == WatchUi.KEY_ENTER) {
+        if (keyEvent.getKey() == WatchUi.KEY_ENTER && !_view.isDemo()) {
             _comm.sendAction("pause");
             return true;
         }

@@ -47,6 +47,10 @@ class IntrvlWatchView extends WatchUi.View {
     function onLayout(dc as Graphics.Dc) as Void {
     }
 
+    function isDemo() as Boolean {
+        return _demoTimer != null;
+    }
+
     function hasData() as Boolean {
         return _hasData;
     }
