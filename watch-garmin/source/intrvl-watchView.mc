@@ -141,8 +141,6 @@ class IntrvlWatchView extends WatchUi.View {
             drawEveryX(dc);
             return;
         }
-        var w  = 390;
-        var h  = 390;
         var cx = 195;
 
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
