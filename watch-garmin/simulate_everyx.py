@@ -6,7 +6,10 @@ STEPS = ["Row 500 m", "20 Wall Balls", "15 Burpees"]
 
 def send(**kw):
     payload = {"type": "workout_state", "mode": "everyx", "isPaused": False, **kw}
-    subprocess.run([SHELL, "send-message", json.dumps(payload)], capture_output=True, timeout=3)
+    r = subprocess.run([SHELL, "send-message", json.dumps(payload)], capture_output=True, text=True, timeout=5)
+    out = (r.stdout + r.stderr).strip()
+    if r.returncode != 0 or out:
+        print("code", r.returncode, "|", out[:300])
 
 for s in range(1, 4):
     for i, title in enumerate(STEPS, 1):
