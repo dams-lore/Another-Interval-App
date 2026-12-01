@@ -273,6 +273,77 @@ import TestSupport
         model.stop()
         #expect(model.shareText == ResultText.share(workout: model.workout, summary: model.summary))
     }
+
+    // MARK: - Montre
+
+    @MainActor private final class FakeWearable: WearableLink {
+        var isConnected = true
+        var statusText = "Connectée"
+        func selectDevice() {}
+        private(set) var sent: [WatchState] = []
+        private var handler: (@MainActor (WatchAction) -> Void)?
+        func send(_ state: WatchState) { sent.append(state) }
+        func setActionHandler(_ handler: @escaping @MainActor (WatchAction) -> Void) { self.handler = handler }
+        func trigger(_ action: WatchAction) { handler?(action) }
+    }
+
+    @Test func watchReceivesStateWhenTheSessionRuns() {
+        let clock = TestClock()
+        let watch = FakeWearable()
+        let model = EveryXViewModel(workout: workout(), clock: clock, wearable: watch)
+        model.countdown = 0
+        model.start()
+        clock.advance(by: 10)
+        model.refresh()
+        let state = watch.sent.last
+        #expect(state?.setIndex == 1)
+        #expect(state?.setCount == 3)
+        #expect(state?.stepIndex == 1)
+        #expect(state?.stepCount == 4)
+        #expect(state?.stepTitle == "20 cal Row")
+        #expect(state?.remaining == 290)
+        #expect(state?.resting == false)
+    }
+
+    @Test func watchDoubleTapValidatesTheStep() {
+        let clock = TestClock()
+        let watch = FakeWearable()
+        let model = EveryXViewModel(workout: workout(), clock: clock, wearable: watch)
+        model.countdown = 0
+        model.start()
+        clock.advance(by: 20)
+        model.refresh()
+        watch.trigger(.stepDone)
+        #expect(model.currentStepIndex == 1)
+        #expect(watch.sent.last?.stepIndex == 2)
+    }
+
+    @Test func watchUndoAndPauseWork() {
+        let clock = TestClock()
+        let watch = FakeWearable()
+        let model = EveryXViewModel(workout: workout(), clock: clock, wearable: watch)
+        model.countdown = 0
+        model.start()
+        for _ in 0..<4 { clock.advance(by: 10); model.refresh(); watch.trigger(.stepDone) }
+        #expect(model.isResting)
+        #expect(watch.sent.last?.resting == true)
+        watch.trigger(.undo)
+        #expect(!model.isResting)
+        watch.trigger(.pause)
+        #expect(watch.sent.last?.isPaused == true)
+    }
+
+    @Test func sameStateIsNotSentTwice() {
+        let clock = TestClock()
+        let watch = FakeWearable()
+        let model = EveryXViewModel(workout: workout(), clock: clock, wearable: watch)
+        model.countdown = 0
+        model.start()
+        let count = watch.sent.count
+        model.refresh()
+        model.refresh()
+        #expect(watch.sent.count == count)
+    }
 }
 
 /// Reçoit les séances terminées pendant les tests.
@@ -531,75 +602,4 @@ import TestSupport
 /// Reçoit les séances enregistrées pendant les tests.
 @MainActor final class SavedCollector {
     var items: [Workout] = []
-
-    // MARK: - Montre
-
-    @MainActor private final class FakeWearable: WearableLink {
-        var isConnected = true
-        var statusText = "Connectée"
-        func selectDevice() {}
-        private(set) var sent: [WatchState] = []
-        private var handler: (@MainActor (WatchAction) -> Void)?
-        func send(_ state: WatchState) { sent.append(state) }
-        func setActionHandler(_ handler: @escaping @MainActor (WatchAction) -> Void) { self.handler = handler }
-        func trigger(_ action: WatchAction) { handler?(action) }
-    }
-
-    @Test func watchReceivesStateWhenTheSessionRuns() {
-        let clock = TestClock()
-        let watch = FakeWearable()
-        let model = EveryXViewModel(workout: workout(), clock: clock, wearable: watch)
-        model.countdown = 0
-        model.start()
-        clock.advance(by: 10)
-        model.refresh()
-        let state = watch.sent.last
-        #expect(state?.setIndex == 1)
-        #expect(state?.setCount == 3)
-        #expect(state?.stepIndex == 1)
-        #expect(state?.stepCount == 4)
-        #expect(state?.stepTitle == "20 cal Row")
-        #expect(state?.remaining == 290)
-        #expect(state?.resting == false)
-    }
-
-    @Test func watchDoubleTapValidatesTheStep() {
-        let clock = TestClock()
-        let watch = FakeWearable()
-        let model = EveryXViewModel(workout: workout(), clock: clock, wearable: watch)
-        model.countdown = 0
-        model.start()
-        clock.advance(by: 20)
-        model.refresh()
-        watch.trigger(.stepDone)
-        #expect(model.currentStepIndex == 1)
-        #expect(watch.sent.last?.stepIndex == 2)
-    }
-
-    @Test func watchUndoAndPauseWork() {
-        let clock = TestClock()
-        let watch = FakeWearable()
-        let model = EveryXViewModel(workout: workout(), clock: clock, wearable: watch)
-        model.countdown = 0
-        model.start()
-        for _ in 0..<4 { clock.advance(by: 10); model.refresh(); watch.trigger(.stepDone) }
-        #expect(model.isResting)
-        #expect(watch.sent.last?.resting == true)
-        watch.trigger(.undo)
-        #expect(!model.isResting)
-        watch.trigger(.pause)
-        #expect(watch.sent.last?.isPaused == true)
-    }
-
-    @Test func sameStateIsNotSentTwice() {
-        let clock = TestClock()
-        let watch = FakeWearable()
-        let model = EveryXViewModel(workout: workout(), clock: clock, wearable: watch)
-        model.countdown = 0
-        model.start()
-        let count = watch.sent.count
-        model.refresh()
-        model.refresh()
-        #expect(watch.sent.count == count)
-    }
 }
