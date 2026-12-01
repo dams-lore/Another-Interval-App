@@ -536,6 +536,8 @@ import TestSupport
 
     @MainActor private final class FakeWearable: WearableLink {
         var isConnected = true
+        var statusText = "Connectée"
+        func selectDevice() {}
         private(set) var sent: [WatchState] = []
         private var handler: (@MainActor (WatchAction) -> Void)?
         func send(_ state: WatchState) { sent.append(state) }

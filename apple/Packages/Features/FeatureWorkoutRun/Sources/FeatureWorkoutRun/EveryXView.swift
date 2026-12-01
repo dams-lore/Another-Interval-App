@@ -93,12 +93,24 @@ struct EveryXSetupView: View {
                             .font(.system(size: 14)).foregroundStyle(DS.Colors.textSecondary)
                     }
 
-                    if model.heartRate != nil || model.erg != nil {
+                    if model.heartRate != nil || model.erg != nil || model.wearable != nil {
                         card {
                             if let source = model.heartRate {
                                 DeviceRow(title: "♥  Fréquence cardiaque", source: source, detail: source.bpm.map(String.init)) {
                                     showHeartRatePicker = true
                                 }
+                            }
+                            if let watch = model.wearable {
+                                Button { watch.selectDevice() } label: {
+                                    HStack {
+                                        Text("⌚  Montre Garmin")
+                                            .font(.system(size: 18, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                                        Spacer()
+                                        Text(watch.statusText)
+                                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(DS.Colors.accentPurple)
+                                    }
+                                }
+                                .buttonStyle(.plain)
                             }
                             if let source = model.erg {
                                 DeviceRow(title: "Rameur Concept2", source: source, detail: source.reading?.calories.map { "\($0) cal" }) {

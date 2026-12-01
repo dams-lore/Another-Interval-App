@@ -85,6 +85,10 @@ public enum WatchAction: String, Sendable, Equatable {
 public protocol WearableLink: AnyObject {
     /// Vrai si la montre est joignable.
     var isConnected: Bool { get }
+    /// Texte d'état pour l'écran de départ (« Connecter », « Forerunner · non connectée », nom de la montre).
+    var statusText: String { get }
+    /// Lance le choix de la montre (appairage).
+    func selectDevice()
     /// Envoie l'état courant (la montre garde le dernier reçu).
     func send(_ state: WatchState)
     /// Appelé quand l'athlète fait une action sur la montre.

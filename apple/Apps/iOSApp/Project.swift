@@ -11,6 +11,7 @@ let project = Project(
         .local(path: "../../Packages/TestSupport"),
         .local(path: "../../Packages/Backend"),
         .local(path: "../../Packages/DataLayer"),
+        .local(path: "../../Packages/WearableGarmin"),
         .local(path: "../../Packages/Features/FeaturePhotoImport"),
         .local(path: "../../Packages/Features/FeatureWorkoutRun"),
         // SDK de statistiques anonymes (copie locale : voir Packages/ThirdParty/TelemetryDeck/Package.swift).
@@ -27,6 +28,10 @@ let project = Project(
                 "CFBundleDisplayName": "Another Interval",
                 "UILaunchScreen": [:],
                 "NSBluetoothAlwaysUsageDescription": "Another Interval se connecte à ton capteur de fréquence cardiaque, à ta montre ou à ton rameur Concept2 pour afficher et enregistrer tes données pendant la séance.",
+                // Retour de Garmin Connect après le choix de la montre.
+                "CFBundleURLTypes": [["CFBundleURLSchemes": ["app.anotherinterval.ios"]]],
+                "LSApplicationQueriesSchemes": ["gcm-ciq"],
+                "UIBackgroundModes": ["bluetooth-central"],
                 "TelemetryDeckAppID": "$(TELEMETRYDECK_APP_ID)",
                 "SupabaseHost": "$(SUPABASE_HOST)",
                 "SupabasePublishableKey": "$(SUPABASE_PUBLISHABLE_KEY)",
@@ -40,6 +45,7 @@ let project = Project(
                 .package(product: "Platform", type: .runtime),
                 .package(product: "Backend", type: .runtime),
                 .package(product: "DataLayer", type: .runtime),
+                .package(product: "WearableGarmin", type: .runtime),
                 .package(product: "FeaturePhotoImport", type: .runtime),
                 .package(product: "FeatureWorkoutRun", type: .runtime),
                 .package(product: "TelemetryDeck", type: .runtime),

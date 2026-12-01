@@ -6,6 +6,7 @@ import FeaturePhotoImport
 import Platform
 import Backend
 import DataLayer
+import WearableGarmin
 
 @main
 struct AnotherIntervalApp: App {
@@ -27,6 +28,10 @@ enum AppConfig {
 
 /// Identifiant public TelemetryDeck (Info.plist) ; vide = pas de statistiques.
 extension AppConfig {
+    /// Schéma d'URL par lequel Garmin Connect rouvre l'app (déclaré dans Project.swift) et identifiant de l'app de la montre (watch-garmin/manifest.xml).
+    static let garminURLScheme = "app.anotherinterval.ios"
+    static let garminAppID = UUID(uuidString: "a3eb7fa7-c89d-4be8-b8e2-1234567890ab")!
+
     static var telemetryAppID: String {
         (Bundle.main.object(forInfoDictionaryKey: "TelemetryDeckAppID") as? String) ?? ""
     }
@@ -41,13 +46,16 @@ struct AppServices {
     let heartRate: any HeartRateSource
     /// Rameur Concept2 (moniteur PM5), partagé lui aussi.
     let erg: any ErgSource
+    /// Montre Garmin (reçoit l'état de la séance Every X, renvoie les doubles taps).
+    let wearable: GarminWearableLink
 
     @MainActor
     static func live() -> AppServices {
         let appID = AppConfig.telemetryAppID
+        let wearable = GarminWearableLink(urlScheme: AppConfig.garminURLScheme, appUUID: AppConfig.garminAppID)
         let analytics: any AnalyticsService = appID.isEmpty ? NoAnalytics() : TelemetryDeckAnalytics(appID: appID)
         guard let config = AppConfig.supabase else {
-            return AppServices(importService: UnavailableServices(), consentService: UnavailableServices(), analytics: analytics, heartRate: BluetoothHeartRateMonitor(), erg: BluetoothErgMonitor())
+            return AppServices(importService: UnavailableServices(), consentService: UnavailableServices(), analytics: analytics, heartRate: BluetoothHeartRateMonitor(), erg: BluetoothErgMonitor(), wearable: wearable)
         }
         let client = SupabaseClient(config: config, store: KeychainAuthSessionStore())
         return AppServices(
@@ -55,7 +63,8 @@ struct AppServices {
             consentService: SupabaseConsentService(client: client),
             analytics: analytics,
             heartRate: BluetoothHeartRateMonitor(),
-            erg: BluetoothErgMonitor()
+            erg: BluetoothErgMonitor(),
+            wearable: wearable
         )
     }
 }
@@ -94,11 +103,13 @@ struct RootView: View {
     private let analytics: any AnalyticsService
     private let heartRate: any HeartRateSource
     private let erg: any ErgSource
+    private let wearable: GarminWearableLink
 
     init(store: LibraryStore = .live(), profile: ProfileStore = ProfileStore(), services: AppServices = .live()) {
         analytics = services.analytics
         heartRate = services.heartRate
         erg = services.erg
+        wearable = services.wearable
         _store = State(initialValue: store)
         _profile = State(initialValue: profile)
         _importModel = State(initialValue: PhotoImportViewModel(service: services.importService, consent: services.consentService))
@@ -154,11 +165,13 @@ struct RootView: View {
                 onClose: { showImport = false }
             )
         }
+        .onOpenURL { wearable.handleOpen(url: $0) }
         .fullScreenCover(item: $running) { request in
             RunHost(
                 workout: request.workout,
                 heartRate: heartRate,
                 erg: erg,
+                wearable: wearable,
                 onSessionFinished: { record in
                     Task { await store.record(record) }
                     analytics.track(.workoutFinished(
@@ -264,12 +277,13 @@ struct RunHost: View {
         workout: Workout,
         heartRate: any HeartRateSource,
         erg: any ErgSource,
+        wearable: any WearableLink,
         onSessionFinished: @escaping @MainActor (SessionRecord) -> Void,
         onSave: @escaping @MainActor (Workout) -> Void,
         onClose: @escaping () -> Void
     ) {
         _runModel = State(initialValue: RunViewModel(workout: workout, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished))
-        _everyModel = State(initialValue: EveryXViewModel(workout: workout, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished, onSave: onSave, heartRate: heartRate, erg: erg))
+        _everyModel = State(initialValue: EveryXViewModel(workout: workout, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished, onSave: onSave, heartRate: heartRate, erg: erg, wearable: wearable))
         isEveryX = workout.format == .emom && !workout.steps.isEmpty
         self.onClose = onClose
     }
