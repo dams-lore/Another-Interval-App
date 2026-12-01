@@ -15,6 +15,7 @@ struct SessionDetailView: View {
                 workout: record.workout,
                 summary: summary,
                 shareText: ResultText.share(workout: record.workout, summary: summary),
+                hrSamples: record.hrSamples,
                 onRedo: onRedo,
                 onClose: onClose
             )

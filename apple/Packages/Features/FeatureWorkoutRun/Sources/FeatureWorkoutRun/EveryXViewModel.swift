@@ -39,6 +39,11 @@ public final class EveryXViewModel {
     private let onSave: (@MainActor (Workout) -> Void)?
     private var startedAt: Date?
 
+    /// Capteur de fréquence cardiaque (facultatif) et mesures enregistrées pendant la séance.
+    public let heartRate: (any HeartRateSource)?
+    public private(set) var hrSamples: [HRSample] = []
+    private var lastHRSampleTime: TimeInterval = -.infinity
+
     /// `onFinished` est appelé une seule fois, à la fin de la séance, avec le résultat à enregistrer ;
     /// `onSave` enregistre la séance (titre et valeurs modifiés avant le départ).
     public init(
@@ -46,13 +51,15 @@ public final class EveryXViewModel {
         clock: any AppClock = SystemClock(),
         guidance: (any GuidanceOutput)? = nil,
         onFinished: (@MainActor (SessionRecord) -> Void)? = nil,
-        onSave: (@MainActor (Workout) -> Void)? = nil
+        onSave: (@MainActor (Workout) -> Void)? = nil,
+        heartRate: (any HeartRateSource)? = nil
     ) {
         self.workout = workout
         self.clock = clock
         self.guidance = guidance
         self.onFinished = onFinished
         self.onSave = onSave
+        self.heartRate = heartRate
     }
 
     // MARK: - Données de la séance
@@ -117,6 +124,7 @@ public final class EveryXViewModel {
     public func refresh() {
         guard let engine else { return }
         state = engine.state(at: clock.now())
+        recordHeartRate()
         syncSet()
         for event in detector.events(for: state) {
             guidance?.play(RunViewModel.cue(for: event))
@@ -191,13 +199,26 @@ public final class EveryXViewModel {
         }
     }
 
+    /// Une mesure de FC par seconde, seulement pendant que le chrono tourne.
+    private func recordHeartRate() {
+        guard state.phase == .running, let bpm = heartRate?.bpm else { return }
+        let t = state.elapsed
+        guard t - lastHRSampleTime >= 1 else { return }
+        lastHRSampleTime = t
+        hrSamples.append(HRSample(t: t, bpm: bpm))
+    }
+
+    /// FC affichée pendant la séance (« ♥ 142 »).
+    public var currentBPM: Int? { heartRate?.bpm }
+
     /// Enregistre la séance seulement si l'athlète a vraiment fait quelque chose.
     private func reportResult() {
         let didSomething = results.contains { $0.isCompleted || !$0.splits.isEmpty }
         guard didSomething, let startedAt else { return }
         let record = SessionRecord(
             workout: workout, startedAt: startedAt, duration: state.elapsed,
-            roundsCompleted: results.filter(\.isCompleted).count, setResults: summary.results
+            roundsCompleted: results.filter(\.isCompleted).count, setResults: summary.results,
+            hrSamples: hrSamples
         )
         onFinished?(record)
     }

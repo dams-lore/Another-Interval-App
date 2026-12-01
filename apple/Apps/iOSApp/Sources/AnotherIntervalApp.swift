@@ -37,18 +37,22 @@ struct AppServices {
     let importService: any WorkoutImportService
     let consentService: any ConsentService
     let analytics: any AnalyticsService
+    /// Capteur de fréquence cardiaque, partagé par toutes les séances (la connexion reste active).
+    let heartRate: any HeartRateSource
 
+    @MainActor
     static func live() -> AppServices {
         let appID = AppConfig.telemetryAppID
         let analytics: any AnalyticsService = appID.isEmpty ? NoAnalytics() : TelemetryDeckAnalytics(appID: appID)
         guard let config = AppConfig.supabase else {
-            return AppServices(importService: UnavailableServices(), consentService: UnavailableServices(), analytics: analytics)
+            return AppServices(importService: UnavailableServices(), consentService: UnavailableServices(), analytics: analytics, heartRate: BluetoothHeartRateMonitor())
         }
         let client = SupabaseClient(config: config, store: KeychainAuthSessionStore())
         return AppServices(
             importService: SupabaseWorkoutImportService(client: client),
             consentService: SupabaseConsentService(client: client),
-            analytics: analytics
+            analytics: analytics,
+            heartRate: BluetoothHeartRateMonitor()
         )
     }
 }
@@ -85,9 +89,11 @@ struct RootView: View {
     @State private var showImport = false
     @State private var importModel: PhotoImportViewModel
     private let analytics: any AnalyticsService
+    private let heartRate: any HeartRateSource
 
     init(store: LibraryStore = .live(), profile: ProfileStore = ProfileStore(), services: AppServices = .live()) {
         analytics = services.analytics
+        heartRate = services.heartRate
         _store = State(initialValue: store)
         _profile = State(initialValue: profile)
         _importModel = State(initialValue: PhotoImportViewModel(service: services.importService, consent: services.consentService))
@@ -146,6 +152,7 @@ struct RootView: View {
         .fullScreenCover(item: $running) { request in
             RunHost(
                 workout: request.workout,
+                heartRate: heartRate,
                 onSessionFinished: { record in
                     Task { await store.record(record) }
                     analytics.track(.workoutFinished(
@@ -249,12 +256,13 @@ struct RunHost: View {
 
     init(
         workout: Workout,
+        heartRate: any HeartRateSource,
         onSessionFinished: @escaping @MainActor (SessionRecord) -> Void,
         onSave: @escaping @MainActor (Workout) -> Void,
         onClose: @escaping () -> Void
     ) {
         _runModel = State(initialValue: RunViewModel(workout: workout, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished))
-        _everyModel = State(initialValue: EveryXViewModel(workout: workout, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished, onSave: onSave))
+        _everyModel = State(initialValue: EveryXViewModel(workout: workout, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished, onSave: onSave, heartRate: heartRate))
         isEveryX = workout.format == .emom && !workout.steps.isEmpty
         self.onClose = onClose
     }

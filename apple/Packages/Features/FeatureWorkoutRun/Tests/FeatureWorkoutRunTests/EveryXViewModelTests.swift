@@ -280,6 +280,68 @@ import TestSupport
     var items: [SessionRecord] = []
 }
 
+@MainActor @Suite struct EveryXHeartRateTests {
+    private func workout() -> Workout {
+        Workout(name: "HR", format: .emom, steps: [Step(type: .reps, movement: "Row", value: 20)], rounds: 2, intervalSeconds: 300)
+    }
+
+    @Test func recordsOneSamplePerSecondWhileRunning() {
+        let clock = TestClock()
+        let sensor = FakeHeartRateSource(bpm: 120)
+        let model = EveryXViewModel(workout: workout(), clock: clock, heartRate: sensor)
+        model.countdown = 0
+        model.start()
+        for _ in 0..<10 {                    // 5 s par pas de 0,5 s
+            clock.advance(by: 0.5)
+            model.refresh()
+        }
+        #expect(model.hrSamples.count == 6)   // t = 0, 1, 2, 3, 4, 5 s
+        #expect(model.hrSamples.first?.bpm == 120)
+        #expect(model.currentBPM == 120)
+    }
+
+    @Test func noSensorMeansNoSamples() {
+        let clock = TestClock()
+        let model = EveryXViewModel(workout: workout(), clock: clock)
+        model.countdown = 0
+        model.start()
+        clock.advance(by: 5)
+        model.refresh()
+        #expect(model.hrSamples.isEmpty)
+        #expect(model.currentBPM == nil)
+    }
+
+    @Test func nothingIsRecordedWithoutSignalOrBeforeTheStart() {
+        let clock = TestClock()
+        let sensor = FakeHeartRateSource(bpm: nil)
+        let model = EveryXViewModel(workout: workout(), clock: clock, heartRate: sensor)
+        model.countdown = 10
+        model.start()
+        sensor.bpm = 130
+        clock.advance(by: 5)                  // encore dans le compte à rebours
+        model.refresh()
+        #expect(model.hrSamples.isEmpty)
+    }
+
+    @Test func theFinishedSessionCarriesItsHeartRate() {
+        let clock = TestClock()
+        let sensor = FakeHeartRateSource(bpm: 150)
+        let collector = ReportCollector()
+        let model = EveryXViewModel(workout: workout(), clock: clock, onFinished: { collector.items.append($0) }, heartRate: sensor)
+        model.countdown = 0
+        model.start()
+        for _ in 0..<4 {
+            clock.advance(by: 2)
+            model.refresh()
+        }
+        model.tap()                           // une étape validée : la séance mérite d'être enregistrée
+        model.stop()
+        let record = collector.items.first
+        #expect(record != nil)
+        #expect((record?.hrSamples.count ?? 0) >= 4)
+    }
+}
+
 /// Reçoit les séances enregistrées pendant les tests.
 @MainActor final class SavedCollector {
     var items: [Workout] = []

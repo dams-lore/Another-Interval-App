@@ -10,6 +10,8 @@ public struct SessionRecord: Sendable, Codable, Equatable, Identifiable {
     public var roundsCompleted: Int
     /// Résultats set par set (séances « Every X × N ») ; vide pour les autres formats.
     public var setResults: [SetResult]
+    /// Fréquence cardiaque pendant la séance (vide si aucun capteur n'était connecté).
+    public var hrSamples: [HRSample]
 
     public init(
         id: UUID = UUID(),
@@ -17,7 +19,8 @@ public struct SessionRecord: Sendable, Codable, Equatable, Identifiable {
         startedAt: Date,
         duration: TimeInterval,
         roundsCompleted: Int = 0,
-        setResults: [SetResult] = []
+        setResults: [SetResult] = [],
+        hrSamples: [HRSample] = []
     ) {
         self.id = id
         self.workout = workout
@@ -25,6 +28,23 @@ public struct SessionRecord: Sendable, Codable, Equatable, Identifiable {
         self.duration = duration
         self.roundsCompleted = roundsCompleted
         self.setResults = setResults
+        self.hrSamples = hrSamples
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, workout, startedAt, duration, roundsCompleted, setResults, hrSamples
+    }
+
+    /// Les anciennes sessions (sans FC) restent lisibles : les champs ajoutés plus tard sont facultatifs.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        workout = try container.decode(Workout.self, forKey: .workout)
+        startedAt = try container.decode(Date.self, forKey: .startedAt)
+        duration = try container.decode(TimeInterval.self, forKey: .duration)
+        roundsCompleted = try container.decodeIfPresent(Int.self, forKey: .roundsCompleted) ?? 0
+        setResults = try container.decodeIfPresent([SetResult].self, forKey: .setResults) ?? []
+        hrSamples = try container.decodeIfPresent([HRSample].self, forKey: .hrSamples) ?? []
     }
 
     public var completedSets: Int { setResults.filter(\.isCompleted).count }

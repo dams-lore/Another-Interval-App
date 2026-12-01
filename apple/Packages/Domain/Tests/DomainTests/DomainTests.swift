@@ -235,3 +235,52 @@ import Domain
         #expect(AnalyticsEvent.photoImportOpened.name == "photo_import_opened")
     }
 }
+
+@Suite struct HeartRateTests {
+    @Test func parsesAOneByteMeasurement() {
+        #expect(HeartRateParser.bpm(from: Data([0x00, 142])) == 142)
+    }
+
+    @Test func parsesATwoBytesMeasurement() {
+        #expect(HeartRateParser.bpm(from: Data([0x01, 0xB4, 0x00])) == 180)   // 0x00B4 = 180
+    }
+
+    @Test func ignoresMalformedOrImpossibleValues() {
+        #expect(HeartRateParser.bpm(from: Data()) == nil)
+        #expect(HeartRateParser.bpm(from: Data([0x00])) == nil)
+        #expect(HeartRateParser.bpm(from: Data([0x01, 0x80])) == nil)
+        #expect(HeartRateParser.bpm(from: Data([0x00, 0])) == nil)        // pas de contact
+        #expect(HeartRateParser.bpm(from: Data([0x00, 255])) == nil)
+    }
+
+    @Test func statsOverAWholeSessionAndOverASet() {
+        let samples = [HRSample(t: 0, bpm: 100), HRSample(t: 10, bpm: 140), HRSample(t: 20, bpm: 180), HRSample(t: 300, bpm: 120)]
+        let all = HeartRateStats(samples: samples)
+        #expect(all?.average == 135)
+        #expect(all?.maximum == 180)
+        #expect(all?.minimum == 100)
+        let firstSet = HeartRateStats(samples: samples, from: 0, to: 300)
+        #expect(firstSet?.average == 140)
+        #expect(HeartRateStats(samples: samples, from: 400, to: 500) == nil)
+        #expect(HeartRateStats(samples: []) == nil)
+    }
+
+    @Test func oldSessionsWithoutHeartRateStillDecode() throws {
+        // Fichier enregistré avant l'ajout de la FC : ne doit surtout pas être considéré comme corrompu.
+        let workout = Workout(name: "Fran", format: .forTime, steps: [Step(type: .reps, movement: "Thrusters", value: 21)])
+        let record = SessionRecord(workout: workout, startedAt: Date(timeIntervalSince1970: 1_700_000_000), duration: 500)
+        var object = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(record)) as? [String: Any])
+        object.removeValue(forKey: "hrSamples")
+        let old = try JSONSerialization.data(withJSONObject: object)
+        let decoded = try JSONDecoder().decode(SessionRecord.self, from: old)
+        #expect(decoded.hrSamples.isEmpty)
+        #expect(decoded.id == record.id)
+    }
+
+    @Test func heartRateSamplesSurviveJSON() throws {
+        let workout = Workout(name: "Fran", format: .forTime, steps: [Step(type: .reps, movement: "Thrusters", value: 21)])
+        let record = SessionRecord(workout: workout, startedAt: Date(timeIntervalSince1970: 1), duration: 60, hrSamples: [HRSample(t: 1, bpm: 120)])
+        let decoded = try JSONDecoder().decode(SessionRecord.self, from: JSONEncoder().encode(record))
+        #expect(decoded.hrSamples == [HRSample(t: 1, bpm: 120)])
+    }
+}

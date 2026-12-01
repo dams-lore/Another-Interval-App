@@ -18,7 +18,7 @@ public struct EveryXView: View {
             if !model.hasStarted {
                 EveryXSetupView(model: model, onClose: onClose)
             } else if model.isFinished {
-                EveryXSummaryView(workout: model.workout, summary: model.summary, shareText: model.shareText, onClose: onClose)
+                EveryXSummaryView(workout: model.workout, summary: model.summary, shareText: model.shareText, hrSamples: model.hrSamples, onClose: onClose)
             } else {
                 EveryXRunView(model: model, onClose: onClose)
             }
@@ -38,6 +38,8 @@ public struct EveryXView: View {
 struct EveryXSetupView: View {
     let model: EveryXViewModel
     let onClose: () -> Void
+
+    @State private var showHeartRatePicker = false
 
     var body: some View {
         ZStack {
@@ -90,6 +92,12 @@ struct EveryXSetupView: View {
                             .font(.system(size: 14)).foregroundStyle(DS.Colors.textSecondary)
                     }
 
+                    if let source = model.heartRate {
+                        card {
+                            HeartRateRow(source: source) { showHeartRatePicker = true }
+                        }
+                    }
+
                     card {
                         HStack {
                             Text("Départ dans")
@@ -132,6 +140,11 @@ struct EveryXSetupView: View {
                     }
                 }
                 .padding(20)
+            }
+        }
+        .sheet(isPresented: $showHeartRatePicker) {
+            if let source = model.heartRate {
+                HeartRatePickerView(source: source) { showHeartRatePicker = false }
             }
         }
     }
@@ -204,6 +217,13 @@ struct EveryXRunView: View {
         HStack {
             pill("Stop", ink: ink, resting: resting) { model.stop(); onClose() }
             Spacer()
+            if let bpm = model.currentBPM {
+                Text("♥ \(bpm)")
+                    .font(.system(size: 22, weight: .heavy).monospacedDigit())
+                    .foregroundStyle(ink)
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .background(pillBackground(resting: resting), in: Capsule())
+            }
             Text(model.totalElapsedText)
                 .font(.system(size: 22, weight: .heavy).monospacedDigit())
                 .foregroundStyle(ink)
@@ -359,14 +379,26 @@ public struct EveryXSummaryView: View {
     let workout: Workout
     let summary: EveryXSummary
     let shareText: String
+    let hrSamples: [HRSample]
     let onRedo: (() -> Void)?
     let onClose: () -> Void
 
+    @State private var selectedSet: Int?
+
     /// `onRedo` : relance la séance telle quelle (affiché seulement depuis l'historique).
-    public init(workout: Workout, summary: EveryXSummary, shareText: String, onRedo: (() -> Void)? = nil, onClose: @escaping () -> Void) {
+    /// `hrSamples` : fréquence cardiaque de la séance (courbe + détail par set en touchant un set).
+    public init(
+        workout: Workout,
+        summary: EveryXSummary,
+        shareText: String,
+        hrSamples: [HRSample] = [],
+        onRedo: (() -> Void)? = nil,
+        onClose: @escaping () -> Void
+    ) {
         self.workout = workout
         self.summary = summary
         self.shareText = shareText
+        self.hrSamples = hrSamples
         self.onRedo = onRedo
         self.onClose = onClose
     }
@@ -389,6 +421,9 @@ public struct EveryXSummaryView: View {
                         statCard(summary.bestTime, "Meilleur set")
                         statCard(summary.worstTime, "Pire set")
                         statCard(summary.spread, "Écart")
+                    }
+                    if hrSamples.count >= 2 {
+                        HeartRateCard(samples: hrSamples, interval: workout.effectiveInterval, selectedSet: selectedSet)
                     }
                     setBySet(summary)
                     // « Copier le résultat » : une action en texte simple, entre le détail des sets et Redo.
@@ -463,7 +498,8 @@ public struct EveryXSummaryView: View {
     }
 
     private func row(for result: SetResult) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+        let isSelected = selectedSet == result.setIndex
+        return HStack(alignment: .top, spacing: 12) {
             Text("Set \(result.setIndex + 1)")
                 .font(.system(size: 17, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
                 .frame(width: 56, alignment: .leading)
@@ -476,6 +512,13 @@ public struct EveryXSummaryView: View {
                         .font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
                 }
             }
+        }
+        .padding(6)
+        .background(isSelected ? DS.Colors.accentPurple.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard hrSamples.count >= 2 else { return }
+            selectedSet = isSelected ? nil : result.setIndex
         }
     }
 
