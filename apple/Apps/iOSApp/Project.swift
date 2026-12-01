@@ -13,6 +13,9 @@ let project = Project(
         .local(path: "../../Packages/DataLayer"),
         .local(path: "../../Packages/Features/FeaturePhotoImport"),
         .local(path: "../../Packages/Features/FeatureWorkoutRun"),
+        // SDK de statistiques anonymes : résolu directement par Xcode (l'intégration « externe » de Tuist
+        // forçait iOS 12, refusé par les Xcode récents).
+        .remote(url: "https://github.com/TelemetryDeck/SwiftSDK", requirement: .upToNextMajor(from: "2.0.0")),
     ],
     targets: [
         .target(
@@ -39,7 +42,7 @@ let project = Project(
                 .package(product: "DataLayer", type: .runtime),
                 .package(product: "FeaturePhotoImport", type: .runtime),
                 .package(product: "FeatureWorkoutRun", type: .runtime),
-                .external(name: "TelemetryDeck"),
+                .package(product: "TelemetryDeck", type: .runtime),
             ],
             settings: appSettings(debug: "Config/Debug.xcconfig", release: "Config/Release.xcconfig")
         ),
