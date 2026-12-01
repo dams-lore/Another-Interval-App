@@ -17,18 +17,24 @@ struct HomeStats: Equatable {
         lastSession = sessions.max { $0.startedAt < $1.startedAt }
     }
 
-    /// « 4h20 » à partir d'une heure, sinon « 42 min ».
+    /// « 4h20 » à partir d'une heure, « 42 min » en dessous, « 35 s » sous la minute.
     var totalText: String {
-        let minutes = Int(totalSeconds / 60)
-        return minutes >= 60 ? String(format: "%dh%02d", minutes / 60, minutes % 60) : "\(minutes) min"
+        let seconds = Int(totalSeconds)
+        if seconds >= 3_600 { return String(format: "%dh%02d", seconds / 3_600, (seconds % 3_600) / 60) }
+        if seconds >= 60 { return "\(seconds / 60) min" }
+        return "\(seconds) s"
     }
 
-    static func greeting(hour: Int) -> String {
+    /// « GOOD MORNING, DAMS » (le prénom est facultatif).
+    static func greeting(hour: Int, name: String = "") -> String {
+        let base: String
         switch hour {
-        case 5..<12: "GOOD MORNING"
-        case 12..<18: "GOOD AFTERNOON"
-        default: "GOOD EVENING"
+        case 5..<12: base = "GOOD MORNING"
+        case 12..<18: base = "GOOD AFTERNOON"
+        default: base = "GOOD EVENING"
         }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? base : "\(base), \(trimmed.uppercased())"
     }
 }
 
@@ -42,13 +48,31 @@ func formatColor(_ format: WorkoutFormat) -> Color {
     }
 }
 
+/// Petit badge « For Time », « AMRAP »… dans la couleur du format.
+struct FormatBadge: View {
+    let workout: Workout
+
+    var body: some View {
+        let color = formatColor(workout.format)
+        Text(workout.formatLabel)
+            .font(.system(size: 10, weight: .bold)).foregroundStyle(color)
+            .padding(.horizontal, 10).padding(.vertical, 3)
+            .background(color.opacity(0.19), in: RoundedRectangle(cornerRadius: DS.Radius.xs))
+            .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).stroke(color.opacity(0.31), lineWidth: 1))
+    }
+}
+
 /// Écran d'accueil (Figma « Home », nœud 5:3). Polices : Manrope pas encore embarquée → police système.
 struct HomeView: View {
     let store: LibraryStore
+    let profile: ProfileStore
     let onNewWorkout: () -> Void
     let onOpen: (Workout) -> Void
     let onSeeAll: () -> Void
-    let onSeeHistory: () -> Void
+    let onOpenSession: (SessionRecord) -> Void
+
+    @State private var askName = false
+    @State private var nameDraft = ""
 
     private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
 
@@ -67,16 +91,36 @@ struct HomeView: View {
                 .padding(.top, 24)
             }
         }
+        .alert("Ton prénom", isPresented: $askName) {
+            TextField("Prénom", text: $nameDraft)
+            Button("OK") { profile.setFirstName(nameDraft) }
+            Button("Plus tard", role: .cancel) { profile.markAsked() }
+        } message: {
+            Text("Il s'affichera à côté de la salutation, sur l'accueil.")
+        }
+        .task {
+            // Première ouverture : on demande le prénom une seule fois.
+            if !profile.hasBeenAsked {
+                nameDraft = profile.firstName
+                askName = true
+            }
+        }
     }
 
     // MARK: - Hero
 
     private func hero(_ stats: HomeStats) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(HomeStats.greeting(hour: Calendar.current.component(.hour, from: Date())))
-                .font(.system(size: 10, weight: .semibold)).tracking(2.5)
-                .foregroundStyle(DS.Colors.textTertiary)
-                .padding(.bottom, 14)
+            Button {
+                nameDraft = profile.firstName
+                askName = true
+            } label: {
+                Text(HomeStats.greeting(hour: Calendar.current.component(.hour, from: Date()), name: profile.firstName))
+                    .font(.system(size: 10, weight: .semibold)).tracking(2.5)
+                    .foregroundStyle(DS.Colors.textTertiary)
+            }
+            .buttonStyle(.plain)
+            .padding(.bottom, 14)
             Text("Ready\nto work?")
                 .font(.system(size: 48, weight: .heavy)).tracking(-2.5).lineSpacing(-4)
                 .foregroundStyle(DS.Colors.textPrimary)
@@ -115,11 +159,11 @@ struct HomeView: View {
 
     private func statsPills(_ stats: HomeStats) -> some View {
         HStack(spacing: 0) {
-            pill("\(stats.sessionCount)", "SESSIONS")
+            pill("\(stats.sessionCount)", "DONE")
             Rectangle().fill(Color(red: 100 / 255, green: 60 / 255, blue: 80 / 255, opacity: 0.15)).frame(width: 1, height: 26)
             pill(stats.totalText, "TOTAL")
             Rectangle().fill(Color(red: 100 / 255, green: 60 / 255, blue: 80 / 255, opacity: 0.15)).frame(width: 1, height: 26)
-            pill("\(stats.workoutCount)", "WORKOUTS")
+            pill("\(stats.workoutCount)", "SAVED")
         }
         .padding(.horizontal, 6).padding(.vertical, 13)
         .background(DS.Colors.glassSoft, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
@@ -140,7 +184,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 10) {
             sectionLabel("LAST SESSION")
             if let record = stats.lastSession {
-                Button(action: onSeeHistory) {
+                Button { onOpenSession(record) } label: {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(record.workout.name)
@@ -153,7 +197,7 @@ struct HomeView: View {
                             Text(RunFormat.elapsed(record.duration))
                                 .font(.system(size: 22, weight: .heavy).monospacedDigit()).tracking(-1)
                                 .foregroundStyle(DS.Colors.textPrimary)
-                            badge(record.workout)
+                            FormatBadge(workout: record.workout)
                         }
                     }
                     .padding(18)
@@ -170,15 +214,6 @@ struct HomeView: View {
             }
         }
         .padding(.horizontal, 22).padding(.bottom, 22)
-    }
-
-    private func badge(_ workout: Workout) -> some View {
-        let color = formatColor(workout.format)
-        return Text(workout.formatLabel)
-            .font(.system(size: 10, weight: .bold)).foregroundStyle(color)
-            .padding(.horizontal, 10).padding(.vertical, 3)
-            .background(color.opacity(0.19), in: RoundedRectangle(cornerRadius: DS.Radius.xs))
-            .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).stroke(color.opacity(0.31), lineWidth: 1))
     }
 
     // MARK: - Séances

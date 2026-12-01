@@ -49,9 +49,14 @@ struct EveryXSetupView: View {
                             .font(.system(size: 15, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
                         Spacer()
                     }
-                    Text(model.workout.name)
-                        .font(.system(size: 34, weight: .heavy)).tracking(-1)
-                        .foregroundStyle(DS.Colors.textPrimary)
+                    VStack(alignment: .leading, spacing: 4) {
+                        TextField("Nom de la séance", text: Binding(get: { model.workout.name }, set: { model.rename($0) }), axis: .vertical)
+                            .font(.system(size: 34, weight: .heavy)).tracking(-1)
+                            .foregroundStyle(DS.Colors.textPrimary)
+                            .submitLabel(.done)
+                        Text("Touche le titre pour le modifier")
+                            .font(.system(size: 12)).foregroundStyle(DS.Colors.textTertiary)
+                    }
 
                     card {
                         Text("MODIFIABLE AVANT LE DÉPART")
@@ -119,6 +124,15 @@ struct EveryXSetupView: View {
                             .font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
                             .frame(maxWidth: .infinity).frame(height: 64)
                             .background(DS.Colors.accentGreen, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
+                    }
+                    Button {
+                        model.saveWorkout()
+                        onClose()
+                    } label: {
+                        Text("Enregistrer sans lancer")
+                            .font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.Colors.textPrimary)
+                            .frame(maxWidth: .infinity).frame(height: 48)
+                            .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
                     }
                 }
                 .padding(20)

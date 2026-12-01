@@ -36,19 +36,23 @@ public final class EveryXViewModel {
     private let clock: any AppClock
     private let guidance: (any GuidanceOutput)?
     private let onFinished: (@MainActor (SessionRecord) -> Void)?
+    private let onSave: (@MainActor (Workout) -> Void)?
     private var startedAt: Date?
 
-    /// `onFinished` est appelé une seule fois, à la fin de la séance, avec le résultat à enregistrer.
+    /// `onFinished` est appelé une seule fois, à la fin de la séance, avec le résultat à enregistrer ;
+    /// `onSave` enregistre la séance (titre et valeurs modifiés avant le départ).
     public init(
         workout: Workout,
         clock: any AppClock = SystemClock(),
         guidance: (any GuidanceOutput)? = nil,
-        onFinished: (@MainActor (SessionRecord) -> Void)? = nil
+        onFinished: (@MainActor (SessionRecord) -> Void)? = nil,
+        onSave: (@MainActor (Workout) -> Void)? = nil
     ) {
         self.workout = workout
         self.clock = clock
         self.guidance = guidance
         self.onFinished = onFinished
+        self.onSave = onSave
     }
 
     // MARK: - Données de la séance
@@ -66,6 +70,20 @@ public final class EveryXViewModel {
     }
 
     // MARK: - Modification avant le départ
+
+    /// Change le titre de la séance (avant le départ).
+    public func rename(_ name: String) {
+        guard !hasStarted else { return }
+        workout.name = name
+    }
+
+    /// Enregistre la séance telle qu'elle est (titre, valeurs, intervalle). Un titre vide est refusé.
+    public func saveWorkout() {
+        let trimmed = workout.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        workout.name = trimmed
+        onSave?(workout)
+    }
 
     public func adjustStep(at index: Int, by delta: Double) {
         guard !hasStarted, workout.steps.indices.contains(index) else { return }
@@ -86,6 +104,7 @@ public final class EveryXViewModel {
 
     public func start() {
         guard !hasStarted else { return }
+        saveWorkout()   // les modifications faites avant le départ sont conservées
         var newEngine = TimerEngine(configuration: RunConfiguration(workout: workout, countdown: countdown))
         startedAt = clock.now()
         newEngine.start(at: clock.now())

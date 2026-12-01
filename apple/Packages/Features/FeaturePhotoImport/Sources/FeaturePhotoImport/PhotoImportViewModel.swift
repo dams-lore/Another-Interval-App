@@ -56,6 +56,13 @@ public final class PhotoImportViewModel {
         }
     }
 
+    /// Change le titre de la séance lue (écran de confirmation).
+    public func rename(_ name: String) {
+        guard case .review(var workout) = status else { return }
+        workout.name = name
+        status = .review(workout)
+    }
+
     public func fail(_ message: String) { status = .failed(message) }
 
     public func reset() { status = .idle }

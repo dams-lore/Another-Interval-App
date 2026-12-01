@@ -44,6 +44,10 @@ public struct PhotoImportView: View {
             Task { await load(item) }
         }
         .task { await viewModel.prepare() }
+        // Les séances « Every X » ont déjà leur écran complet avant le départ : on y va directement (une seule validation).
+        .onChange(of: viewModel.status) { _, status in
+            if case .review(let workout) = status, workout.format == .emom { onStart(workout) }
+        }
     }
 
     @ViewBuilder
@@ -120,8 +124,10 @@ public struct PhotoImportView: View {
 
     private func review(_ workout: Workout) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(workout.name)
+            TextField("Nom de la séance", text: Binding(get: { workout.name }, set: { viewModel.rename($0) }), axis: .vertical)
                 .font(.system(size: 34, weight: .heavy)).tracking(-1).foregroundStyle(DS.Colors.textPrimary)
+            Text("Touche le titre pour le modifier")
+                .font(.system(size: 12)).foregroundStyle(DS.Colors.textTertiary)
             ScrollView {
                 RecapCard(header: workout.recapHeader, lines: workout.recapLines, footnote: workout.recapFootnote)
             }

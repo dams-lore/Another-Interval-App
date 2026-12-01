@@ -11,7 +11,7 @@ import TestSupport
     }
 
     @Test func rootViewCanBeCreated() {
-        _ = RootView(store: makeStore())
+        _ = RootView(store: makeStore(), profile: ProfileStore(defaults: UserDefaults(suiteName: "tests-\(UUID().uuidString)")!))
     }
 
     @Test func allDemoWorkoutsAreValid() throws {
@@ -58,9 +58,9 @@ import TestSupport
     @Test func historyRowsSummarizeTheResult() {
         let sets = [SetResult(setIndex: 0, completionTime: 190, interval: 300), SetResult(setIndex: 1, completionTime: nil, interval: 300)]
         let every = SessionRecord(workout: DemoWorkout.darkZone, startedAt: Date(), duration: 600, setResults: sets)
-        #expect(HistoryView.resultText(for: every) == "1/6 sets")
+        #expect(SessionDetailView.resultText(for: every) == "1/6 sets")
         let plain = SessionRecord(workout: DemoWorkout.fran, startedAt: Date(), duration: 754)
-        #expect(HistoryView.resultText(for: plain) == "12:34")
+        #expect(SessionDetailView.resultText(for: plain) == "12:34")
     }
 
     @Test func homeStatsSummarizeSessionsAndWorkouts() {
@@ -76,9 +76,12 @@ import TestSupport
     @Test func homeStatsHandleAnEmptyHistory() {
         let stats = HomeStats(sessions: [], workouts: [])
         #expect(stats.lastSession == nil)
-        #expect(stats.totalText == "0 min")
+        #expect(stats.totalText == "0 s")
         let short = HomeStats(sessions: [SessionRecord(workout: DemoWorkout.fran, startedAt: Date(), duration: 2_520)], workouts: [])
         #expect(short.totalText == "42 min")
+        // Une séance de moins d'une minute ne doit pas s'afficher « 0 min »
+        let tiny = HomeStats(sessions: [SessionRecord(workout: DemoWorkout.fran, startedAt: Date(), duration: 35)], workouts: [])
+        #expect(tiny.totalText == "35 s")
     }
 
     @Test func greetingFollowsTheHour() {
@@ -86,5 +89,35 @@ import TestSupport
         #expect(HomeStats.greeting(hour: 14) == "GOOD AFTERNOON")
         #expect(HomeStats.greeting(hour: 21) == "GOOD EVENING")
         #expect(HomeStats.greeting(hour: 2) == "GOOD EVENING")
+    }
+
+    @Test func greetingIncludesTheFirstNameWhenKnown() {
+        #expect(HomeStats.greeting(hour: 14, name: "Dams") == "GOOD AFTERNOON, DAMS")
+        #expect(HomeStats.greeting(hour: 8, name: "  ") == "GOOD MORNING")
+    }
+
+    @Test func profileKeepsTheFirstNameBetweenLaunches() {
+        let defaults = UserDefaults(suiteName: "tests-\(UUID().uuidString)")!
+        let first = ProfileStore(defaults: defaults)
+        #expect(first.firstName.isEmpty)
+        #expect(first.hasBeenAsked == false)
+        first.setFirstName("  Damien ")
+        let second = ProfileStore(defaults: defaults)
+        #expect(second.firstName == "Damien")
+        #expect(second.hasBeenAsked)
+    }
+
+    @Test func skippingTheQuestionIsRemembered() {
+        let defaults = UserDefaults(suiteName: "tests-\(UUID().uuidString)")!
+        let profile = ProfileStore(defaults: defaults)
+        profile.markAsked()
+        #expect(ProfileStore(defaults: defaults).hasBeenAsked)
+        #expect(ProfileStore(defaults: defaults).firstName.isEmpty)
+    }
+
+    @Test func activityRowsDescribeEachFormatAndSessionCount() {
+        #expect(ActivitiesView.meta(for: DemoWorkout.darkZone, sessionCount: 3) == "4 blocs · 6 rounds · 3 sessions")
+        #expect(ActivitiesView.meta(for: DemoWorkout.amrap, sessionCount: 1) == "3 blocs · 12'00 cap · 1 session")
+        #expect(ActivitiesView.meta(for: DemoWorkout.fran, sessionCount: 0).hasSuffix("no session yet"))
     }
 }

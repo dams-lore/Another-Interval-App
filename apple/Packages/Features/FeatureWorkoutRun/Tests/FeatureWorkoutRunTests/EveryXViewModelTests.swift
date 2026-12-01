@@ -52,6 +52,27 @@ import TestSupport
         #expect(model.totalDuration == 1800)
     }
 
+    @Test func theTitleCanBeChangedAndSavedBeforeStart() {
+        let saved = SavedCollector()
+        let model = EveryXViewModel(workout: workout(), clock: TestClock(), onSave: { saved.items.append($0) })
+        model.rename("  Ma séance du mardi ")
+        model.saveWorkout()
+        #expect(saved.items.last?.name == "Ma séance du mardi")
+        model.countdown = 0
+        model.start()                       // démarrer enregistre aussi
+        #expect(saved.items.count == 2)
+        model.rename("Trop tard")           // plus de changement une fois lancée
+        #expect(model.workout.name == "Ma séance du mardi")
+    }
+
+    @Test func anEmptyTitleIsNotSaved() {
+        let saved = SavedCollector()
+        let model = EveryXViewModel(workout: workout(), clock: TestClock(), onSave: { saved.items.append($0) })
+        model.rename("   ")
+        model.saveWorkout()
+        #expect(saved.items.isEmpty)
+    }
+
     @Test func editedValuesAreClamped() {
         let model = makeModel(TestClock())
         model.adjustStep(at: 1, by: -100)
@@ -257,4 +278,9 @@ import TestSupport
 /// Reçoit les séances terminées pendant les tests.
 @MainActor final class ReportCollector {
     var items: [SessionRecord] = []
+}
+
+/// Reçoit les séances enregistrées pendant les tests.
+@MainActor final class SavedCollector {
+    var items: [Workout] = []
 }

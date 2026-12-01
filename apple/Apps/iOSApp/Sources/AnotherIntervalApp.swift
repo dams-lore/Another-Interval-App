@@ -65,20 +65,24 @@ struct UnavailableServices: WorkoutImportService, ConsentService {
     }
 }
 
-/// Écran principal : mes séances (démo + importées + enregistrées) et l'historique.
+/// Écran principal : Home et Activities (séances enregistrées + sessions faites).
 struct RootView: View {
-    private enum AppTab: Hashable { case home, activities, history }
+    private enum AppTab: Hashable { case home, activities }
 
     @State private var store: LibraryStore
+    @State private var profile: ProfileStore
     @State private var tab: AppTab = .home
     @State private var selected: Workout?
+    @State private var detail: Workout?
+    @State private var viewingSession: SessionRecord?
     @State private var showImport = false
     @State private var importModel: PhotoImportViewModel
     private let analytics: any AnalyticsService
 
-    init(store: LibraryStore = .live(), services: AppServices = .live()) {
+    init(store: LibraryStore = .live(), profile: ProfileStore = ProfileStore(), services: AppServices = .live()) {
         analytics = services.analytics
         _store = State(initialValue: store)
+        _profile = State(initialValue: profile)
         _importModel = State(initialValue: PhotoImportViewModel(service: services.importService, consent: services.consentService))
     }
 
@@ -86,21 +90,18 @@ struct RootView: View {
         TabView(selection: $tab) {
             HomeView(
                 store: store,
+                profile: profile,
                 onNewWorkout: openImport,
                 onOpen: start,
                 onSeeAll: { tab = .activities },
-                onSeeHistory: { tab = .history }
+                onOpenSession: { viewingSession = $0 }
             )
             .tabItem { Label("Home", systemImage: "house.fill") }
             .tag(AppTab.home)
 
-            activitiesTab
+            ActivitiesView(store: store, onNew: openImport, onOpen: { detail = $0 })
                 .tabItem { Label("Activities", systemImage: "figure.run") }
                 .tag(AppTab.activities)
-
-            HistoryView(store: store)
-                .tabItem { Label("History", systemImage: "clock") }
-                .tag(AppTab.history)
         }
         .tint(DS.Colors.accentPurple)
         .preferredColorScheme(.light)
@@ -136,8 +137,28 @@ struct RootView: View {
                         completedSets: record.setResults.isEmpty ? nil : record.completedSets
                     ))
                 },
+                onSave: { saved in Task { await store.save(saved) } },
                 onClose: { selected = nil }
             )
+        }
+        .fullScreenCover(item: $detail) { workout in
+            WorkoutDetailView(
+                workout: workout,
+                sessions: store.sessions.filter { $0.workout.id == workout.id },
+                onStart: { started in
+                    detail = nil
+                    start(started)
+                },
+                onSave: { renamed in Task { await store.save(renamed) } },
+                onDelete: {
+                    detail = nil
+                    Task { await store.delete(workout) }
+                },
+                onClose: { detail = nil }
+            )
+        }
+        .fullScreenCover(item: $viewingSession) { record in
+            SessionDetailView(record: record) { viewingSession = nil }
         }
     }
 
@@ -154,39 +175,6 @@ struct RootView: View {
 
     private func trackImport(_ workout: Workout) {
         if workout.source == .photoImport { analytics.track(.photoImportConfirmed(format: workout.format)) }
-    }
-
-    /// Liste complète des séances (démo, importées, enregistrées).
-    private var activitiesTab: some View {
-        NavigationStack {
-            List {
-                Section {
-                    Button(action: openImport) {
-                        Label("Importer une séance par photo", systemImage: "camera.viewfinder")
-                            .font(.headline)
-                    }
-                    .listRowBackground(DS.Colors.glass)
-                }
-                Section("Mes séances") {
-                    ForEach(store.workouts) { workout in
-                        Button { start(workout) } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(workout.name).font(.headline).foregroundStyle(.primary)
-                                Text(Self.subtitle(of: workout)).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                        .listRowBackground(DS.Colors.glass)
-                    }
-                    .onDelete { offsets in
-                        let doomed = offsets.map { store.workouts[$0] }
-                        Task { for workout in doomed { await store.delete(workout) } }
-                    }
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .background(DS.Colors.backgroundGradient.ignoresSafeArea())
-            .navigationTitle("Activities")
-        }
     }
 
     /// Une ligne de description : « Every 5:00 × 6 · 4 étapes », « AMRAP 12 min »…
@@ -213,9 +201,14 @@ struct RunHost: View {
     private let isEveryX: Bool
     let onClose: () -> Void
 
-    init(workout: Workout, onSessionFinished: @escaping @MainActor (SessionRecord) -> Void, onClose: @escaping () -> Void) {
+    init(
+        workout: Workout,
+        onSessionFinished: @escaping @MainActor (SessionRecord) -> Void,
+        onSave: @escaping @MainActor (Workout) -> Void,
+        onClose: @escaping () -> Void
+    ) {
         _runModel = State(initialValue: RunViewModel(workout: workout, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished))
-        _everyModel = State(initialValue: EveryXViewModel(workout: workout, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished))
+        _everyModel = State(initialValue: EveryXViewModel(workout: workout, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished, onSave: onSave))
         isEveryX = workout.format == .emom && !workout.steps.isEmpty
         self.onClose = onClose
     }

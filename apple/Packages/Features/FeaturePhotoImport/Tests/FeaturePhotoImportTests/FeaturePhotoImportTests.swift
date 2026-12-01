@@ -81,4 +81,22 @@ import TestSupport
         }
         #expect(message.contains("connexion"))
     }
+
+    @Test func theImportedTitleCanBeRenamedBeforeConfirming() async {
+        let model = PhotoImportViewModel(service: FakeWorkoutImportService(result: .success(workout)), consent: FakeConsentService(granted: [.aiPhotoImport]))
+        await model.importPhoto(data: Data([1]))
+        model.rename("Mon WOD du mardi")
+        guard case .review(let renamed) = model.status else {
+            Issue.record("statut inattendu")
+            return
+        }
+        #expect(renamed.name == "Mon WOD du mardi")
+        #expect(renamed.id == workout.id)
+    }
+
+    @Test func renamingOutsideTheReviewDoesNothing() {
+        let model = PhotoImportViewModel(service: FakeWorkoutImportService(result: .success(workout)), consent: FakeConsentService())
+        model.rename("x")
+        #expect(model.status == .idle)
+    }
 }
