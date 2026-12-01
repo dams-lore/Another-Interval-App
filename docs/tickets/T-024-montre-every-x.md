@@ -12,3 +12,8 @@ Statut : code watch écrit, non compilé. Suite de T-015.
 
 ## Critère de fin
 Sur la montre, voir série/étape/chrono/cal/FC pendant une séance Every X et valider une étape d'un tap, avec l'iPhone qui avance.
+
+## Décisions (Dams)
+- Double tap pour valider l'étape (évite les erreurs de touche) ; à revoir après la beta avec les testeurs.
+- Pas de « passer le set » sur la montre : le tap final de l'étape fait déjà passer au repos, comme sur l'iPhone.
+- Plus tard : changement de mouvement détecté par l'accéléromètre de la montre, sans tap.
