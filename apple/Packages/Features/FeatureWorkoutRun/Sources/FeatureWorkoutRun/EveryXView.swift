@@ -188,7 +188,7 @@ struct EveryXSetupView: View {
             if let source = model.erg {
                 DevicePickerView(
                     title: "Rameur Concept2",
-                    help: "Réveille le moniteur PM5 et ferme ErgData (le moniteur n'accepte en général qu'une application à la fois), puis choisis-le dans la liste. Le Bluetooth ne marche pas dans le simulateur.",
+                    help: "1. Sur le moniteur PM5 : Menu → Connexion → Recherche… (ferme ErgData). 2. Ton moniteur apparaît ici : touche-le. Le Bluetooth ne marche pas dans le simulateur.",
                     source: source,
                     connectedDetail: { source.reading?.calories.map { "\($0) cal" } },
                     onClose: { showErgPicker = false }
@@ -270,7 +270,7 @@ struct EveryXRunView: View {
             if let source = model.erg {
                 DevicePickerView(
                     title: "Rameur Concept2",
-                    help: "Relie ton téléphone à la machine que tu utilises (une seule à la fois). Les autres étapes restent au tap.",
+                    help: "Sur le moniteur PM5 de la machine : Menu → Connexion → Recherche…, puis touche-le ici. Une seule machine à la fois ; les autres étapes restent au tap.",
                     source: source,
                     connectedDetail: { source.reading?.calories.map { "\($0) cal" } },
                     onClose: { showErgPicker = false }

@@ -50,3 +50,6 @@ Récupérer calories, watts, allure et distance directement du moniteur PM5 (ce 
 ## Reste à faire
 - Envoyer ces données à la montre (T-015).
 - Test avec un vrai PM5 (prévu mercredi ou jeudi).
+
+## Appairage (précision de Dams, 01/12/2026)
+L'appairage se lance **depuis le moniteur PM5** : Menu → Connexion → Recherche… Seul le moniteur en recherche apparaît dans la liste de l'app : pas de tri par proximité à prévoir. Le texte d'aide de l'app décrit cette étape.
