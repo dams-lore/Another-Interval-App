@@ -32,4 +32,4 @@ Les métriques sont déjà formatées par l'iPhone (max 3, la FC vient du capteu
 
 Watch → phone : `{"type":"user_action","action":"step_done"|"undo"|"pause"|"next_block"}`.
 Gestes (mode Every X) : tap = étape faite, tap tout en haut = annuler, bouton = pause.
-Test sans iPhone : `python3 simulate_everyx.py <chemin du binaire shell du SDK>`.
+Test sans iPhone : dans le simulateur, toucher l'écran d'attente (« Waiting… ») lance une séance Every X factice.

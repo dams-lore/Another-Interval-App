@@ -7,7 +7,7 @@ Statut : code watch écrit, non compilé. Suite de T-015.
 - Protocole v2 documenté dans `watch-garmin/README.md`.
 
 ## À faire
-- Dams : compiler pour vivoactive5 (VS Code, Monkey C) et lancer `simulate_everyx.py`.
+- Dams : compiler pour vivoactive5 (VS Code, Monkey C) et toucher l'écran d'attente dans le simulateur (mode démo).
 - Package Swift `WearableGarmin` (Connect IQ Mobile SDK) : envoi de l'état, réception des actions.
 
 ## Critère de fin

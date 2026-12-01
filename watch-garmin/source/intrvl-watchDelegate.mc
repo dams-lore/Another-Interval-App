@@ -17,6 +17,10 @@ class WorkoutInputDelegate extends WatchUi.InputDelegate {
         var y = coords[1];
         var h = 390;
 
+        if (!_view.hasData()) {
+            _view.startDemo();   // écran d'attente : un tap lance la démo
+            return true;
+        }
         if (_view.isEveryX()) {
             // Every X : haut de l'écran = annuler, reste = étape faite
             _comm.sendAction(y < h * 0.2 ? "undo" : "step_done");

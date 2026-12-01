@@ -2,6 +2,7 @@ import Toybox.Graphics;
 import Toybox.WatchUi;
 import Toybox.Lang;
 import Toybox.Sensor;
+import Toybox.Timer;
 
 class IntrvlWatchView extends WatchUi.View {
 
@@ -25,6 +26,9 @@ class IntrvlWatchView extends WatchUi.View {
     private var _stepTitle   as String  = "";
     private var _remaining   as Number  = 0;
     private var _resting     as Boolean = false;
+    private var _hasData     as Boolean = false;
+    private var _demoTimer   as Timer.Timer or Null = null;
+    private var _demoTick    as Number  = 0;
     private var _metrics     as Array   = [];   // [{"l": "CAL", "v": "12"}, ...] déjà formatés par l'iPhone
 
     function initialize() {
@@ -43,7 +47,44 @@ class IntrvlWatchView extends WatchUi.View {
     function onLayout(dc as Graphics.Dc) as Void {
     }
 
+    function hasData() as Boolean {
+        return _hasData;
+    }
+
+    // Mode démo (simulateur) : une séance Every X factice, déclenchée par un tap sur l'écran d'attente.
+    function startDemo() as Void {
+        if (_demoTimer != null) { return; }
+        _demoTimer = new Timer.Timer();
+        (_demoTimer as Timer.Timer).start(method(:demoTick), 1000, true);
+        demoTick();
+    }
+
+    function demoTick() as Void {
+        var t = _demoTick % 100;
+        var setIndex = (_demoTick / 100) % 3 + 1;
+        var titles = ["Row 500 m", "20 Wall Balls", "15 Burpees"];
+        var state = {"type" => "workout_state", "mode" => "everyx", "isPaused" => false,
+                     "setIndex" => setIndex, "setCount" => 3, "stepCount" => 3, "duration" => 100};
+        if (t < 90) {
+            var step = t / 30;
+            state.put("stepIndex", step + 1);
+            state.put("stepTitle", titles[step]);
+            state.put("remaining", 100 - t);
+            state.put("resting", false);
+            state.put("metrics", [{"l" => "CAL", "v" => (t % 30).toString()}, {"l" => "PACE", "v" => "1:52"}, {"l" => "WATTS", "v" => "210"}]);
+        } else {
+            state.put("stepIndex", 0);
+            state.put("stepTitle", "");
+            state.put("remaining", 100 - t);
+            state.put("resting", true);
+            state.put("metrics", []);
+        }
+        _demoTick += 1;
+        updateState(state);
+    }
+
     function updateState(data as Dictionary) as Void {
+        _hasData = true;
         _blockName   = data.get("blockName")   != null ? data.get("blockName")   as String  : "–";
         _blockType   = data.get("blockType")   != null ? data.get("blockType")   as String  : "intervals";
         _elapsed     = data.get("elapsed")     != null ? data.get("elapsed")     as Number  : 0;
