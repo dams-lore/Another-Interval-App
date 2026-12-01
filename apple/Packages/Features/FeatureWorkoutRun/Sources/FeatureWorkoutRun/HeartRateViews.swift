@@ -3,9 +3,13 @@ import Charts
 import Domain
 import DesignSystem
 
-/// Choix du capteur de fréquence cardiaque (liste des appareils Bluetooth qui diffusent leur FC).
-struct HeartRatePickerView: View {
-    let source: any HeartRateSource
+/// Choix d'un appareil Bluetooth (capteur de FC, rameur Concept2…).
+struct DevicePickerView: View {
+    let title: String
+    let help: String
+    let source: any BluetoothSource
+    /// Complément affiché quand l'appareil est connecté (ex. la FC reçue).
+    let connectedDetail: () -> String?
     let onClose: () -> Void
 
     var body: some View {
@@ -13,7 +17,7 @@ struct HeartRatePickerView: View {
             DS.Colors.backgroundGradient.ignoresSafeArea()
             VStack(alignment: .leading, spacing: 16) {
                 BackButton(action: onClose)
-                Text("Fréquence cardiaque")
+                Text(title)
                     .font(.system(size: 30, weight: .heavy)).foregroundStyle(DS.Colors.textPrimary)
                 Text(statusText)
                     .font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
@@ -42,7 +46,7 @@ struct HeartRatePickerView: View {
                         .font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.Colors.accentError)
                 }
                 Spacer()
-                Text("Active « Diffuser la FC » sur ta montre (ou mets ton capteur de poitrine), puis choisis-la dans la liste. Le Bluetooth ne marche pas dans le simulateur.")
+                Text(help)
                     .font(.system(size: 13)).foregroundStyle(DS.Colors.textTertiary)
             }
             .padding(20)
@@ -56,7 +60,7 @@ struct HeartRatePickerView: View {
         case .idle: "Recherche d'un capteur…"
         case .scanning: "Recherche en cours… " + (source.devices.isEmpty ? "aucun capteur trouvé pour l'instant." : "choisis le tien.")
         case .connecting: "Connexion…"
-        case .connected(let name): "Connecté à \(name)" + (source.bpm.map { " — \($0) bpm" } ?? ".")
+        case .connected(let name): "Connecté à \(name)" + (connectedDetail().map { " — \($0)" } ?? ".")
         case .bluetoothOff: "Le Bluetooth est désactivé. Active-le dans les Réglages de l'iPhone."
         case .unauthorized: "Autorise le Bluetooth pour Another Interval : Réglages → Another Interval → Bluetooth."
         case .failed(let message): message
@@ -64,15 +68,17 @@ struct HeartRatePickerView: View {
     }
 }
 
-/// Ligne « Fréquence cardiaque » de l'écran de départ.
-struct HeartRateRow: View {
-    let source: any HeartRateSource
+/// Ligne d'un appareil Bluetooth sur l'écran de départ (« ♥ Fréquence cardiaque », « Rameur Concept2 »).
+struct DeviceRow: View {
+    let title: String
+    let source: any BluetoothSource
+    let detail: String?
     let onTap: () -> Void
 
     var body: some View {
         Button(action: onTap) {
             HStack {
-                Text("♥  Fréquence cardiaque")
+                Text(title)
                     .font(.system(size: 18, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
                 Spacer()
                 Text(summary)
@@ -83,7 +89,7 @@ struct HeartRateRow: View {
     }
 
     private var summary: String {
-        if case .connected(let name) = source.state { return source.bpm.map { "\(name) · \($0)" } ?? name }
+        if case .connected(let name) = source.state { return detail.map { "\(name) · \($0)" } ?? name }
         return "Connecter"
     }
 }

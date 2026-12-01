@@ -342,6 +342,84 @@ import TestSupport
     }
 }
 
+@MainActor @Suite struct EveryXErgTests {
+    private func workout() -> Workout {
+        Workout(
+            name: "Row", format: .emom,
+            steps: [
+                Step(type: .reps, movement: "Row", value: 12, unit: "cal"),
+                Step(type: .reps, movement: "Burpees", value: 8),
+            ],
+            rounds: 2, intervalSeconds: 300
+        )
+    }
+
+    private func make(_ clock: TestClock, _ erg: FakeErgSource) -> EveryXViewModel {
+        let model = EveryXViewModel(workout: workout(), clock: clock, erg: erg)
+        model.countdown = 0
+        return model
+    }
+
+    private func rows(_ erg: FakeErgSource, to calories: Int) {
+        erg.reading = ErgReading(calories: calories)
+    }
+
+    @Test func aCalorieStepIsValidatedWhenTheTargetIsReached() {
+        let clock = TestClock()
+        let erg = FakeErgSource(calories: 100)         // le moniteur affichait déjà 100 cal
+        let model = make(clock, erg)
+        model.start()
+        clock.advance(by: 5); model.refresh()
+        #expect(model.stepNumber == 1)
+        #expect(model.calorieTarget == 12)
+        rows(erg, to: 108); clock.advance(by: 20); model.refresh()
+        #expect(model.stepCalories == 8)
+        #expect(model.stepNumber == 1)                 // pas encore 12
+        rows(erg, to: 112); clock.advance(by: 15); model.refresh()
+        #expect(model.stepNumber == 2)                 // 12 cal atteintes : étape validée toute seule
+        #expect(model.calorieTarget == nil)            // les burpees ne sont pas en calories
+    }
+
+    @Test func theNextCalorieStepRestartsFromZero() {
+        let clock = TestClock()
+        let erg = FakeErgSource(calories: 0)
+        let model = make(clock, erg)
+        model.start()
+        clock.advance(by: 1); model.refresh()
+        rows(erg, to: 12); clock.advance(by: 20); model.refresh()      // étape 1 faite
+        #expect(model.stepNumber == 2)
+        model.tap()                                                      // burpees faits : set fini
+        #expect(model.isResting)
+        clock.advance(by: 300); model.refresh()                          // set 2 : on repart du compteur actuel
+        #expect(model.stepNumber == 1)
+        #expect(model.stepCalories == 0)
+        rows(erg, to: 24); clock.advance(by: 10); model.refresh()
+        #expect(model.stepNumber == 2)
+    }
+
+    @Test func aMonitorCounterResetDoesNotValidateAnything() {
+        let clock = TestClock()
+        let erg = FakeErgSource(calories: 500)
+        let model = make(clock, erg)
+        model.start()
+        clock.advance(by: 1); model.refresh()
+        rows(erg, to: 3); clock.advance(by: 5); model.refresh()         // compteur remis à zéro
+        #expect(model.stepNumber == 1)
+        rows(erg, to: 15); clock.advance(by: 5); model.refresh()
+        #expect(model.stepNumber == 2)
+    }
+
+    @Test func withoutARowerNothingIsAutomatic() {
+        let clock = TestClock()
+        let model = EveryXViewModel(workout: workout(), clock: clock)
+        model.countdown = 0
+        model.start()
+        clock.advance(by: 30); model.refresh()
+        #expect(model.stepNumber == 1)
+        #expect(model.stepCalories == nil)
+    }
+}
+
 /// Reçoit les séances enregistrées pendant les tests.
 @MainActor final class SavedCollector {
     var items: [Workout] = []

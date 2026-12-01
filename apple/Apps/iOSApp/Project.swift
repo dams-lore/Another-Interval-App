@@ -26,7 +26,7 @@ let project = Project(
             infoPlist: .extendingDefault(with: [
                 "CFBundleDisplayName": "Another Interval",
                 "UILaunchScreen": [:],
-                "NSBluetoothAlwaysUsageDescription": "Another Interval se connecte à ton capteur ou à ta montre pour afficher et enregistrer ta fréquence cardiaque pendant la séance.",
+                "NSBluetoothAlwaysUsageDescription": "Another Interval se connecte à ton capteur de fréquence cardiaque, à ta montre ou à ton rameur Concept2 pour afficher et enregistrer tes données pendant la séance.",
                 "TelemetryDeckAppID": "$(TELEMETRYDECK_APP_ID)",
                 "SupabaseHost": "$(SUPABASE_HOST)",
                 "SupabasePublishableKey": "$(SUPABASE_PUBLISHABLE_KEY)",

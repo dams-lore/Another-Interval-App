@@ -40,6 +40,7 @@ struct EveryXSetupView: View {
     let onClose: () -> Void
 
     @State private var showHeartRatePicker = false
+    @State private var showErgPicker = false
 
     var body: some View {
         ZStack {
@@ -92,9 +93,18 @@ struct EveryXSetupView: View {
                             .font(.system(size: 14)).foregroundStyle(DS.Colors.textSecondary)
                     }
 
-                    if let source = model.heartRate {
+                    if model.heartRate != nil || model.erg != nil {
                         card {
-                            HeartRateRow(source: source) { showHeartRatePicker = true }
+                            if let source = model.heartRate {
+                                DeviceRow(title: "♥  Fréquence cardiaque", source: source, detail: source.bpm.map(String.init)) {
+                                    showHeartRatePicker = true
+                                }
+                            }
+                            if let source = model.erg {
+                                DeviceRow(title: "Rameur Concept2", source: source, detail: source.reading?.calories.map { "\($0) cal" }) {
+                                    showErgPicker = true
+                                }
+                            }
                         }
                     }
 
@@ -144,7 +154,24 @@ struct EveryXSetupView: View {
         }
         .sheet(isPresented: $showHeartRatePicker) {
             if let source = model.heartRate {
-                HeartRatePickerView(source: source) { showHeartRatePicker = false }
+                DevicePickerView(
+                    title: "Fréquence cardiaque",
+                    help: "Active « Diffuser la FC » sur ta montre (ou mets ton capteur de poitrine), puis choisis-la dans la liste. Le Bluetooth ne marche pas dans le simulateur.",
+                    source: source,
+                    connectedDetail: { source.bpm.map { "\($0) bpm" } },
+                    onClose: { showHeartRatePicker = false }
+                )
+            }
+        }
+        .sheet(isPresented: $showErgPicker) {
+            if let source = model.erg {
+                DevicePickerView(
+                    title: "Rameur Concept2",
+                    help: "Réveille le moniteur PM5 et ferme ErgData (le moniteur n'accepte en général qu'une application à la fois), puis choisis-le dans la liste. Le Bluetooth ne marche pas dans le simulateur.",
+                    source: source,
+                    connectedDetail: { source.reading?.calories.map { "\($0) cal" } },
+                    onClose: { showErgPicker = false }
+                )
             }
         }
     }
@@ -265,6 +292,10 @@ struct EveryXRunView: View {
             bigTimer(model.windowRemainingText, ink: ink)
             Text("Set en cours \(model.setElapsedText)")
                 .font(.system(size: 24, weight: .bold)).foregroundStyle(ink.opacity(0.55))
+            if let target = model.calorieTarget, let done = model.stepCalories {
+                Text("\(min(done, target)) / \(target) cal")
+                    .font(.system(size: 28, weight: .heavy).monospacedDigit()).foregroundStyle(ink)
+            }
             segments(ink: ink)
         }
         .padding(.horizontal, 20)

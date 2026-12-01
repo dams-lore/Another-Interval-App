@@ -11,7 +11,8 @@ public struct HRSample: Sendable, Codable, Equatable {
     }
 }
 
-public struct HeartRateDevice: Sendable, Equatable, Identifiable {
+/// Un appareil Bluetooth trouvé pendant la recherche.
+public struct BluetoothDevice: Sendable, Equatable, Identifiable {
     public let id: UUID
     public let name: String
 
@@ -21,7 +22,7 @@ public struct HeartRateDevice: Sendable, Equatable, Identifiable {
     }
 }
 
-public enum HeartRateConnectionState: Sendable, Equatable {
+public enum BluetoothConnectionState: Sendable, Equatable {
     case idle
     case scanning
     case connecting
@@ -31,17 +32,25 @@ public enum HeartRateConnectionState: Sendable, Equatable {
     case failed(String)
 }
 
-/// Source de fréquence cardiaque (capteur de poitrine, montre qui diffuse la FC…). Implémentée dans Platform (Bluetooth).
+public typealias HeartRateDevice = BluetoothDevice
+public typealias HeartRateConnectionState = BluetoothConnectionState
+
+/// Source Bluetooth (capteur de fréquence cardiaque, rameur…). Implémentée dans Platform.
 @MainActor
-public protocol HeartRateSource: AnyObject {
-    var state: HeartRateConnectionState { get }
-    var devices: [HeartRateDevice] { get }
-    /// Dernière mesure reçue (`nil` : pas de capteur connecté ou pas de signal).
-    var bpm: Int? { get }
+public protocol BluetoothSource: AnyObject {
+    var state: BluetoothConnectionState { get }
+    var devices: [BluetoothDevice] { get }
     func startScanning()
     func stopScanning()
-    func connect(_ device: HeartRateDevice)
+    func connect(_ device: BluetoothDevice)
     func disconnect()
+}
+
+/// Source de fréquence cardiaque (capteur de poitrine, montre qui diffuse la FC…).
+@MainActor
+public protocol HeartRateSource: BluetoothSource {
+    /// Dernière mesure reçue (`nil` : pas de capteur connecté ou pas de signal).
+    var bpm: Int? { get }
 }
 
 /// Décodage de la mesure du service Bluetooth standard « Heart Rate » (caractéristique 0x2A37).

@@ -41,6 +41,9 @@ public final class EveryXViewModel {
 
     /// Capteur de fréquence cardiaque (facultatif) et mesures enregistrées pendant la séance.
     public let heartRate: (any HeartRateSource)?
+    /// Rameur Concept2 (facultatif) : valide automatiquement les étapes en calories.
+    public let erg: (any ErgSource)?
+    private var ergBaseline: Int?
     public private(set) var hrSamples: [HRSample] = []
     private var lastHRSampleTime: TimeInterval = -.infinity
 
@@ -52,7 +55,8 @@ public final class EveryXViewModel {
         guidance: (any GuidanceOutput)? = nil,
         onFinished: (@MainActor (SessionRecord) -> Void)? = nil,
         onSave: (@MainActor (Workout) -> Void)? = nil,
-        heartRate: (any HeartRateSource)? = nil
+        heartRate: (any HeartRateSource)? = nil,
+        erg: (any ErgSource)? = nil
     ) {
         self.workout = workout
         self.clock = clock
@@ -60,6 +64,7 @@ public final class EveryXViewModel {
         self.onFinished = onFinished
         self.onSave = onSave
         self.heartRate = heartRate
+        self.erg = erg
     }
 
     // MARK: - Données de la séance
@@ -126,6 +131,7 @@ public final class EveryXViewModel {
         state = engine.state(at: clock.now())
         recordHeartRate()
         syncSet()
+        validateCalorieStep()
         for event in detector.events(for: state) {
             guidance?.play(RunViewModel.cue(for: event))
         }
@@ -139,6 +145,7 @@ public final class EveryXViewModel {
         currentSplits.append(StepSplit(stepIndex: currentStepIndex, movement: step.movement, duration: setElapsed - stepStart))
         stepStart = setElapsed
         currentStepIndex += 1
+        ergBaseline = erg?.reading?.calories      // l'étape suivante repart de zéro calorie
         if currentStepIndex >= steps.count {
             completionTime = setElapsed
             guidance?.play(.setDone)
@@ -151,6 +158,7 @@ public final class EveryXViewModel {
     public func undoSetCompletion() {
         guard completionTime != nil, state.phase != .finished else { return }
         completionTime = nil
+        ergBaseline = erg?.reading?.calories
         if let last = currentSplits.popLast() {
             currentStepIndex = last.stepIndex
             stepStart -= last.duration
@@ -191,6 +199,7 @@ public final class EveryXViewModel {
             currentStepIndex = 0
             stepStart = 0
             completionTime = nil
+            ergBaseline = erg?.reading?.calories
         }
         if state.phase == .finished, !finalized {
             finalizeCurrentSet()
@@ -206,6 +215,30 @@ public final class EveryXViewModel {
         guard t - lastHRSampleTime >= 1 else { return }
         lastHRSampleTime = t
         hrSamples.append(HRSample(t: t, bpm: bpm))
+    }
+
+    /// Objectif en calories de l'étape en cours (« 12 cal Row »), `nil` si l'étape n'est pas en calories.
+    public var calorieTarget: Int? {
+        guard !steps.isEmpty, currentStepIndex < steps.count, completionTime == nil else { return nil }
+        let step = steps[currentStepIndex]
+        return step.unit == "cal" ? Int(step.value) : nil
+    }
+
+    /// Calories brûlées depuis le début de l'étape en cours, d'après le rameur (`nil` : pas de rameur connecté).
+    public var stepCalories: Int? {
+        guard let total = erg?.reading?.calories, let base = ergBaseline else { return nil }
+        return max(0, total - base)
+    }
+
+    /// Étape en calories : on la valide toute seule dès que l'objectif est atteint sur le rameur.
+    private func validateCalorieStep() {
+        guard let erg, state.phase == .running, completionTime == nil, let total = erg.reading?.calories else { return }
+        guard let base = ergBaseline, total >= base else {
+            ergBaseline = total        // premier relevé, ou compteur du moniteur remis à zéro
+            return
+        }
+        guard let target = calorieTarget, total - base >= target else { return }
+        tap()
     }
 
     /// FC affichée pendant la séance (« ♥ 142 »).

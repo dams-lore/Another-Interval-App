@@ -39,20 +39,23 @@ struct AppServices {
     let analytics: any AnalyticsService
     /// Capteur de fréquence cardiaque, partagé par toutes les séances (la connexion reste active).
     let heartRate: any HeartRateSource
+    /// Rameur Concept2 (moniteur PM5), partagé lui aussi.
+    let erg: any ErgSource
 
     @MainActor
     static func live() -> AppServices {
         let appID = AppConfig.telemetryAppID
         let analytics: any AnalyticsService = appID.isEmpty ? NoAnalytics() : TelemetryDeckAnalytics(appID: appID)
         guard let config = AppConfig.supabase else {
-            return AppServices(importService: UnavailableServices(), consentService: UnavailableServices(), analytics: analytics, heartRate: BluetoothHeartRateMonitor())
+            return AppServices(importService: UnavailableServices(), consentService: UnavailableServices(), analytics: analytics, heartRate: BluetoothHeartRateMonitor(), erg: BluetoothErgMonitor())
         }
         let client = SupabaseClient(config: config, store: KeychainAuthSessionStore())
         return AppServices(
             importService: SupabaseWorkoutImportService(client: client),
             consentService: SupabaseConsentService(client: client),
             analytics: analytics,
-            heartRate: BluetoothHeartRateMonitor()
+            heartRate: BluetoothHeartRateMonitor(),
+            erg: BluetoothErgMonitor()
         )
     }
 }
@@ -90,10 +93,12 @@ struct RootView: View {
     @State private var importModel: PhotoImportViewModel
     private let analytics: any AnalyticsService
     private let heartRate: any HeartRateSource
+    private let erg: any ErgSource
 
     init(store: LibraryStore = .live(), profile: ProfileStore = ProfileStore(), services: AppServices = .live()) {
         analytics = services.analytics
         heartRate = services.heartRate
+        erg = services.erg
         _store = State(initialValue: store)
         _profile = State(initialValue: profile)
         _importModel = State(initialValue: PhotoImportViewModel(service: services.importService, consent: services.consentService))
@@ -153,6 +158,7 @@ struct RootView: View {
             RunHost(
                 workout: request.workout,
                 heartRate: heartRate,
+                erg: erg,
                 onSessionFinished: { record in
                     Task { await store.record(record) }
                     analytics.track(.workoutFinished(
@@ -257,12 +263,13 @@ struct RunHost: View {
     init(
         workout: Workout,
         heartRate: any HeartRateSource,
+        erg: any ErgSource,
         onSessionFinished: @escaping @MainActor (SessionRecord) -> Void,
         onSave: @escaping @MainActor (Workout) -> Void,
         onClose: @escaping () -> Void
     ) {
         _runModel = State(initialValue: RunViewModel(workout: workout, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished))
-        _everyModel = State(initialValue: EveryXViewModel(workout: workout, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished, onSave: onSave, heartRate: heartRate))
+        _everyModel = State(initialValue: EveryXViewModel(workout: workout, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished, onSave: onSave, heartRate: heartRate, erg: erg))
         isEveryX = workout.format == .emom && !workout.steps.isEmpty
         self.onClose = onClose
     }

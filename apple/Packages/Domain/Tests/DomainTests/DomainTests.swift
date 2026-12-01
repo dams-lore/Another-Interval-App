@@ -284,3 +284,54 @@ import Domain
         #expect(decoded.hrSamples == [HRSample(t: 1, bpm: 120)])
     }
 }
+
+@Suite struct PM5ParserTests {
+    @Test func generalStatusGivesTimeAndDistance() throws {
+        // 12,34 s = 1234 = 0x0004D2 ; 567,8 m = 5678 = 0x00162E
+        var frame: [UInt8] = [0xD2, 0x04, 0x00, 0x2E, 0x16, 0x00]
+        frame += [UInt8](repeating: 0, count: 13)             // 19 octets au total
+        let reading = try #require(PM5Parser.generalStatus(Data(frame), into: ErgReading()))
+        #expect(abs((reading.elapsed ?? 0) - 12.34) < 0.001)
+        #expect(abs((reading.distanceMeters ?? 0) - 567.8) < 0.001)
+    }
+
+    @Test func additionalStatus1GivesStrokeRateHeartRateAndPace() throws {
+        // allure 123,45 s = 12345 = 0x3039
+        var frame: [UInt8] = [0, 0, 0, 0, 0, 24, 148, 0x39, 0x30]
+        frame += [UInt8](repeating: 0, count: 8)              // 17 octets
+        let reading = try #require(PM5Parser.additionalStatus1(Data(frame), into: ErgReading()))
+        #expect(reading.strokeRate == 24)
+        #expect(reading.heartRate == 148)
+        #expect(abs((reading.paceSecondsPer500m ?? 0) - 123.45) < 0.001)
+    }
+
+    @Test func anInvalidHeartRateIsIgnored() throws {
+        var frame: [UInt8] = [0, 0, 0, 0, 0, 24, 255, 0, 0]
+        frame += [UInt8](repeating: 0, count: 8)
+        let reading = try #require(PM5Parser.additionalStatus1(Data(frame), into: ErgReading(heartRate: 100)))
+        #expect(reading.heartRate == nil)
+        #expect(reading.paceSecondsPer500m == nil)            // allure 0 = pas encore d'allure
+    }
+
+    @Test func additionalStatus2GivesTotalCalories() throws {
+        // 250 cal = 0x00FA aux octets 6 et 7
+        var frame: [UInt8] = [0, 0, 0, 1, 0, 0, 0xFA, 0x00]
+        frame += [UInt8](repeating: 0, count: 12)             // 20 octets
+        let reading = try #require(PM5Parser.additionalStatus2(Data(frame), into: ErgReading()))
+        #expect(reading.calories == 250)
+    }
+
+    @Test func messagesAreMergedIntoTheSameReading() throws {
+        var reading = ErgReading()
+        reading = try #require(PM5Parser.additionalStatus2(Data([0, 0, 0, 0, 0, 0, 12, 0, 0, 0]), into: reading))
+        reading = try #require(PM5Parser.generalStatus(Data([0, 0, 0, 0xE8, 0x03, 0]), into: reading))   // 100,0 m
+        #expect(reading.calories == 12)
+        #expect(abs((reading.distanceMeters ?? 0) - 100) < 0.001)
+    }
+
+    @Test func tooShortFramesAreRejected() {
+        #expect(PM5Parser.generalStatus(Data([1, 2, 3]), into: ErgReading()) == nil)
+        #expect(PM5Parser.additionalStatus1(Data([1, 2, 3, 4]), into: ErgReading()) == nil)
+        #expect(PM5Parser.additionalStatus2(Data([1, 2, 3, 4, 5, 6, 7]), into: ErgReading()) == nil)
+    }
+}
