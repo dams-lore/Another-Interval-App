@@ -8,7 +8,7 @@ let package = Package(
     name: "TelemetryDeck",
     platforms: [
         .macOS(.v14),
-        .iOS(.v18),
+        .iOS("18.0"),
     ],
     products: [
         .library(name: "TelemetryDeck", targets: ["TelemetryDeck"]),
