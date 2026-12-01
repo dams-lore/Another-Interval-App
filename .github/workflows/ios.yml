@@ -25,6 +25,8 @@ jobs:
           set -e
           for manifest in $(find . -name Package.swift -not -path "*/.build/*"); do
             pkg=$(dirname "$manifest")
+            # Les copies de SDK tiers (ThirdParty) n'ont pas de tests à nous.
+            [ -d "$pkg/Tests" ] || { echo "(pas de tests : $pkg)"; continue; }
             echo "::group::$pkg"
             (cd "$pkg" && swift test)
             echo "::endgroup::"

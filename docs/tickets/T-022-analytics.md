@@ -7,7 +7,7 @@
 
 ## Fait
 - Domain : `AnalyticsEvent` (formats et chiffres uniquement : jamais de nom de séance, d'identifiant ni de contenu de photo), protocole `AnalyticsService`, `NoAnalytics` ; faux `RecordingAnalytics` dans TestSupport.
-- App : adaptateur `TelemetryDeckAnalytics` (SDK officiel, intégré par `.remote` dans `Project.swift`) ; événements : `app_launched`, `workout_started`, `workout_finished`, `photo_import_opened`, `photo_import_confirmed`.
+- App : adaptateur `TelemetryDeckAnalytics` (SDK officiel copié dans `Packages/ThirdParty/TelemetryDeck`, plateformes relevées) ; événements : `app_launched`, `workout_started`, `workout_finished`, `photo_import_opened`, `photo_import_confirmed`.
 - Identifiant d'app TelemetryDeck (public) dans `Config/*.xcconfig`.
 - `Resources/PrivacyInfo.xcprivacy` : pas de suivi publicitaire ; données déclarées : photos (fonctionnement de l'app, non liées à l'identité), interactions avec le produit (analytics, non liées) ; raison d'usage de UserDefaults (CA92.1).
 
