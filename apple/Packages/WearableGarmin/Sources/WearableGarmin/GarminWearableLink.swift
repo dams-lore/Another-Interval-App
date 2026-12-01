@@ -45,7 +45,7 @@ public final class GarminWearableLink: WearableLink {
     // MARK: - WearableLink
 
     public func selectDevice() {
-        ConnectIQ.sharedInstance().showConnectIQDeviceSelection()
+        ConnectIQ.sharedInstance().showDeviceSelection()
     }
 
     public func setActionHandler(_ handler: @escaping @MainActor (WatchAction) -> Void) {
@@ -78,7 +78,7 @@ public final class GarminWearableLink: WearableLink {
     private func use(_ newDevice: IQDevice) {
         device = newDevice
         deviceName = newDevice.friendlyName
-        let newApp = IQApp(uuid: appUUID, storeUuid: appUUID, device: newDevice)
+        let newApp = IQApp(uuid: appUUID, store: appUUID, device: newDevice)
         app = newApp
         guard let bridge else { return }
         ConnectIQ.sharedInstance().register(forDeviceEvents: newDevice, delegate: bridge)
