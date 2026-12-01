@@ -157,7 +157,7 @@ class IntrvlWatchView extends WatchUi.View {
         }
 
         dc.setColor(0x2C2C2A, Graphics.COLOR_TRANSPARENT);
-        dc.drawLine(80, 245, 310, 245);
+        dc.drawLine(80, 242, 310, 242);
 
         // Métriques (cal / distance / allure / watts) + FC : cellules 2×2
         var cells = [];
@@ -166,14 +166,14 @@ class IntrvlWatchView extends WatchUi.View {
         }
         cells.add({"l" => "BPM", "v" => (_heartRate > 0 ? _heartRate.toString() : "--")});
         var xs = [130, 260, 130, 260];
-        var ys = [268, 268, 322, 322];
+        var ys = [258, 258, 314, 314];
         for (var i = 0; i < cells.size() && i < 4; i++) {
             var cell = cells[i] as Dictionary;
             dc.setColor(0x888780, Graphics.COLOR_TRANSPARENT);
             dc.drawText(xs[i], ys[i], Graphics.FONT_XTINY, cell.get("l") as String,
                         Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(xs[i], ys[i] + 22, Graphics.FONT_TINY, cell.get("v") as String,
+            dc.drawText(xs[i], ys[i] + 27, Graphics.FONT_TINY, cell.get("v") as String,
                         Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
     }
