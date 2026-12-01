@@ -17,7 +17,10 @@ class WorkoutInputDelegate extends WatchUi.InputDelegate {
         var y = coords[1];
         var h = 390;
 
-        if (y < h * 0.25) {
+        if (_view.isEveryX()) {
+            // Every X : haut de l'écran = annuler, reste = étape faite
+            _comm.sendAction(y < h * 0.2 ? "undo" : "step_done");
+        } else if (y < h * 0.25) {
             _comm.sendAction("next_block");
         } else {
             _comm.sendAction("pause");
@@ -27,6 +30,10 @@ class WorkoutInputDelegate extends WatchUi.InputDelegate {
     }
 
     function onKey(keyEvent as WatchUi.KeyEvent) as Boolean {
+        if (keyEvent.getKey() == WatchUi.KEY_ENTER) {
+            _comm.sendAction("pause");
+            return true;
+        }
         if (keyEvent.getKey() == WatchUi.KEY_ESC) {
             WatchUi.popView(WatchUi.SLIDE_DOWN);
             return true;

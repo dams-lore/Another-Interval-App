@@ -1,0 +1,14 @@
+# T-024 — Montre Garmin : mode Every X (protocole v2)
+
+Statut : code watch écrit, non compilé. Suite de T-015.
+
+## Fait
+- Vue Every X (série, chrono, étape, 3 métriques erg + FC) et gestes (`step_done`, `undo`, `pause`) dans `watch-garmin/`.
+- Protocole v2 documenté dans `watch-garmin/README.md`.
+
+## À faire
+- Dams : compiler pour vivoactive5 (VS Code, Monkey C) et lancer `simulate_everyx.py`.
+- Package Swift `WearableGarmin` (Connect IQ Mobile SDK) : envoi de l'état, réception des actions.
+
+## Critère de fin
+Sur la montre, voir série/étape/chrono/cal/FC pendant une séance Every X et valider une étape d'un tap, avec l'iPhone qui avance.

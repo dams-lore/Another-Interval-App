@@ -16,6 +16,17 @@ class IntrvlWatchView extends WatchUi.View {
     private var _isPaused    as Boolean = false;
     private var _heartRate   as Number  = 0;
 
+    // ── Mode « Every X » (protocole v2) ───────────────────────────────
+    private var _everyX      as Boolean = false;
+    private var _setIndex    as Number  = 0;
+    private var _setCount    as Number  = 0;
+    private var _stepIndex   as Number  = 0;
+    private var _stepCount   as Number  = 0;
+    private var _stepTitle   as String  = "";
+    private var _remaining   as Number  = 0;
+    private var _resting     as Boolean = false;
+    private var _metrics     as Array   = [];   // [{"l": "CAL", "v": "12"}, ...] déjà formatés par l'iPhone
+
     function initialize() {
         View.initialize();
         Sensor.setEnabledSensors([Sensor.SENSOR_HEARTRATE]);
@@ -42,12 +53,94 @@ class IntrvlWatchView extends WatchUi.View {
         _targetPace  = data.get("targetPace")  != null ? data.get("targetPace")  as String  : "";
         _gpsSpeed    = data.get("gpsSpeed")    != null ? data.get("gpsSpeed")    as Float   : 0.0f;
         _isPaused    = data.get("isPaused")    != null ? data.get("isPaused")    as Boolean : false;
+
+        _everyX = "everyx".equals(data.get("mode"));
+        if (_everyX) {
+            _setIndex  = numberOr(data.get("setIndex"), 0);
+            _setCount  = numberOr(data.get("setCount"), 0);
+            _stepIndex = numberOr(data.get("stepIndex"), 0);
+            _stepCount = numberOr(data.get("stepCount"), 0);
+            _remaining = numberOr(data.get("remaining"), 0);
+            _stepTitle = data.get("stepTitle") != null ? data.get("stepTitle") as String : "";
+            _resting   = data.get("resting") != null ? data.get("resting") as Boolean : false;
+            _metrics   = data.get("metrics") != null ? data.get("metrics") as Array : [];
+        }
+        WatchUi.requestUpdate();
+    }
+
+    function isEveryX() as Boolean {
+        return _everyX;
+    }
+
+    private function numberOr(value, fallback as Number) as Number {
+        return (value instanceof Number) ? value as Number : fallback;
+    }
+
+    // Écran Every X : série, chrono du bloc, étape en cours, métriques erg (max 3), FC.
+    private function drawEveryX(dc as Graphics.Dc) as Void {
+        var cx = 195;
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.clear();
+
+        // Pastille « Série 2 / 6 »
+        if (_setCount > 0) {
+            dc.setColor(0x1A3D1A, Graphics.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(125, 40, 140, 26, 13);
+            dc.setColor(0x7DB87A, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, 53, Graphics.FONT_TINY, "SET " + _setIndex.toString() + "/" + _setCount.toString(),
+                        Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
+
+        // Chrono (temps restant du bloc, ou repos)
+        var color = Graphics.COLOR_WHITE;
+        if (_isPaused) { color = 0xFAC775; }
+        else if (_resting) { color = 0x7DB87A; }
+        else if (_remaining <= 10 && _duration > 0) { color = 0xF09595; }
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, 125, Graphics.FONT_NUMBER_HOT, formatTime(_remaining),
+                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Étape en cours (ou REPOS)
+        var title = _resting ? "REPOS" : _stepTitle;
+        dc.setColor(0xA793AC, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, 192, Graphics.FONT_SMALL, title,
+                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        if (!_resting && _stepCount > 0) {
+            dc.setColor(0x888780, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, 222, Graphics.FONT_XTINY, "step " + _stepIndex.toString() + "/" + _stepCount.toString(),
+                        Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
+
+        dc.setColor(0x2C2C2A, Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(80, 245, 310, 245);
+
+        // Métriques (cal / distance / allure / watts) + FC : cellules 2×2
+        var cells = [];
+        for (var i = 0; i < _metrics.size() && i < 3; i++) {
+            cells.add(_metrics[i]);
+        }
+        cells.add({"l" => "BPM", "v" => (_heartRate > 0 ? _heartRate.toString() : "--")});
+        var xs = [130, 260, 130, 260];
+        var ys = [268, 268, 322, 322];
+        for (var i = 0; i < cells.size() && i < 4; i++) {
+            var cell = cells[i] as Dictionary;
+            dc.setColor(0x888780, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(xs[i], ys[i], Graphics.FONT_XTINY, cell.get("l") as String,
+                        Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(xs[i], ys[i] + 22, Graphics.FONT_TINY, cell.get("v") as String,
+                        Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
         // Vivoactive 5 : écran rond 390x390px
         // Zone sûre bas (y=260-360) : x entre 55 et 335
         // Moitié gauche centre : x=97, moitié droite centre : x=293
+        if (_everyX) {
+            drawEveryX(dc);
+            return;
+        }
         var w  = 390;
         var h  = 390;
         var cx = 195;
