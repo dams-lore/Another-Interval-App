@@ -3,6 +3,29 @@ import Observation
 import Domain
 import TimerEngine
 
+/// Données du rameur que l'utilisateur choisit d'afficher pendant la séance.
+public enum ErgMetric: String, Sendable, CaseIterable, Identifiable {
+    case calories, distance, pace, watts
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .calories: "Calories"
+        case .distance: "Distance"
+        case .pace: "Allure"
+        case .watts: "Watts"
+        }
+    }
+}
+
+/// Une donnée du rameur affichée en direct.
+public struct LiveMetric: Sendable, Equatable, Identifiable {
+    public let metric: ErgMetric
+    public let value: String
+    public var id: String { metric.rawValue }
+}
+
 /// État visuel d'un set dans la rangée de pastilles.
 public enum SetBadge: Sendable, Equatable {
     case todo, current, done, notFinished
@@ -43,7 +66,9 @@ public final class EveryXViewModel {
     public let heartRate: (any HeartRateSource)?
     /// Rameur Concept2 (facultatif) : valide automatiquement les étapes en calories.
     public let erg: (any ErgSource)?
-    private var ergBaseline: Int?
+    private var tracker = ErgStepTracker()
+    /// Données à afficher pendant la séance : choisies par l'utilisateur sur l'écran de départ (par défaut selon les étapes).
+    public var displayMetrics: Set<ErgMetric> = []
     public private(set) var hrSamples: [HRSample] = []
     private var lastHRSampleTime: TimeInterval = -.infinity
 
@@ -65,6 +90,15 @@ public final class EveryXViewModel {
         self.onSave = onSave
         self.heartRate = heartRate
         self.erg = erg
+        displayMetrics = Self.defaultMetrics(for: workout)
+    }
+
+    /// Calories si une étape est en calories ; distance et allure si une étape est en distance ; sinon calories.
+    static func defaultMetrics(for workout: Workout) -> Set<ErgMetric> {
+        var metrics: Set<ErgMetric> = []
+        if workout.steps.contains(where: { $0.unit == "cal" }) { metrics.insert(.calories) }
+        if workout.steps.contains(where: { $0.type == .distance }) { metrics.formUnion([.distance, .pace]) }
+        return metrics.isEmpty ? [.calories] : metrics
     }
 
     // MARK: - Données de la séance
@@ -131,7 +165,7 @@ public final class EveryXViewModel {
         state = engine.state(at: clock.now())
         recordHeartRate()
         syncSet()
-        validateCalorieStep()
+        validateAutomatically()
         for event in detector.events(for: state) {
             guidance?.play(RunViewModel.cue(for: event))
         }
@@ -142,10 +176,11 @@ public final class EveryXViewModel {
         guard hasStarted, state.phase == .running, completionTime == nil,
               let setElapsed = state.blockElapsed, currentStepIndex < steps.count else { return }
         let step = steps[currentStepIndex]
-        currentSplits.append(StepSplit(stepIndex: currentStepIndex, movement: step.movement, duration: setElapsed - stepStart))
+        let metrics = ergApplies ? tracker.metrics(for: erg?.reading, at: setElapsed) : nil
+        currentSplits.append(StepSplit(stepIndex: currentStepIndex, movement: step.movement, duration: setElapsed - stepStart, metrics: metrics))
         stepStart = setElapsed
         currentStepIndex += 1
-        ergBaseline = erg?.reading?.calories      // l'étape suivante repart de zéro calorie
+        tracker.begin(with: liveReading, at: setElapsed)        // l'étape suivante repart de zéro
         if currentStepIndex >= steps.count {
             completionTime = setElapsed
             guidance?.play(.setDone)
@@ -158,11 +193,11 @@ public final class EveryXViewModel {
     public func undoSetCompletion() {
         guard completionTime != nil, state.phase != .finished else { return }
         completionTime = nil
-        ergBaseline = erg?.reading?.calories
         if let last = currentSplits.popLast() {
             currentStepIndex = last.stepIndex
             stepStart -= last.duration
         }
+        tracker.begin(with: liveReading, at: state.blockElapsed ?? stepStart)
     }
 
     public func togglePause() {
@@ -199,7 +234,7 @@ public final class EveryXViewModel {
             currentStepIndex = 0
             stepStart = 0
             completionTime = nil
-            ergBaseline = erg?.reading?.calories
+            tracker.begin(with: liveReading, at: 0)
         }
         if state.phase == .finished, !finalized {
             finalizeCurrentSet()
@@ -217,6 +252,24 @@ public final class EveryXViewModel {
         hrSamples.append(HRSample(t: t, bpm: bpm))
     }
 
+    /// Machine de l'étape en cours, déduite de son nom (« Row », « Ski », « Bike ») : seulement pour les étapes mesurables
+    /// (en calories, en distance ou en temps). « Burpees Over Row » (des reps) n'est pas une étape de machine.
+    public var currentMachine: ErgMachine? {
+        guard currentStepIndex < steps.count else { return nil }
+        let step = steps[currentStepIndex]
+        guard step.unit == "cal" || step.type == .distance || step.type == .time else { return nil }
+        return ErgMachine.machine(forMovement: step.movement)
+    }
+
+    /// Vrai si le téléphone est relié à la machine de l'étape en cours (sinon : validation au tap, rien n'est mesuré).
+    private var ergApplies: Bool {
+        guard let reading = erg?.reading, let machine = currentMachine else { return false }
+        return reading.machine == nil || reading.machine == machine
+    }
+
+    /// Données du rameur valables pour l'étape en cours.
+    var liveReading: ErgReading? { ergApplies ? erg?.reading : nil }
+
     /// Objectif en calories de l'étape en cours (« 12 cal Row »), `nil` si l'étape n'est pas en calories.
     public var calorieTarget: Int? {
         guard !steps.isEmpty, currentStepIndex < steps.count, completionTime == nil else { return nil }
@@ -224,21 +277,65 @@ public final class EveryXViewModel {
         return step.unit == "cal" ? Int(step.value) : nil
     }
 
-    /// Calories brûlées depuis le début de l'étape en cours, d'après le rameur (`nil` : pas de rameur connecté).
-    public var stepCalories: Int? {
-        guard let total = erg?.reading?.calories, let base = ergBaseline else { return nil }
-        return max(0, total - base)
+    /// Objectif en mètres de l'étape en cours, `nil` si l'étape n'est pas en distance.
+    public var distanceTarget: Double? {
+        guard currentStepIndex < steps.count, completionTime == nil else { return nil }
+        let step = steps[currentStepIndex]
+        guard step.type == .distance else { return nil }
+        switch step.unit {
+        case "km": return step.value * 1000
+        case "mi": return step.value * 1609.344
+        default: return step.value
+        }
     }
 
-    /// Étape en calories : on la valide toute seule dès que l'objectif est atteint sur le rameur.
-    private func validateCalorieStep() {
-        guard let erg, state.phase == .running, completionTime == nil, let total = erg.reading?.calories else { return }
-        guard let base = ergBaseline, total >= base else {
-            ergBaseline = total        // premier relevé, ou compteur du moniteur remis à zéro
+    /// Calories brûlées depuis le début de l'étape en cours, d'après le rameur (`nil` : pas relié à la machine).
+    public var stepCalories: Int? { tracker.calories(for: liveReading) }
+
+    /// Données du rameur à afficher en direct, selon le choix de l'utilisateur (vide si le téléphone n'est pas relié).
+    public var liveMetrics: [LiveMetric] {
+        guard let reading = liveReading else { return [] }
+        var items: [LiveMetric] = []
+        for metric in ErgMetric.allCases where displayMetrics.contains(metric) {
+            switch metric {
+            case .calories:
+                guard let done = tracker.calories(for: reading) else { continue }
+                items.append(LiveMetric(metric: metric, value: calorieTarget.map { "\(min(done, $0)) / \($0) cal" } ?? "\(done) cal"))
+            case .distance:
+                guard let done = tracker.distance(for: reading) else { continue }
+                items.append(LiveMetric(metric: metric, value: distanceTarget.map { "\(Int(done)) / \(Int($0)) m" } ?? "\(Int(done)) m"))
+            case .pace:
+                guard let pace = reading.paceSecondsPer500m else { continue }
+                items.append(LiveMetric(metric: metric, value: "\(TimeFormat.short(pace)) /500m"))
+            case .watts:
+                guard let watts = reading.powerWatts else { continue }
+                items.append(LiveMetric(metric: metric, value: "\(watts) W"))
+            }
+        }
+        return items
+    }
+
+    public func toggleMetric(_ metric: ErgMetric) {
+        if displayMetrics.contains(metric) { displayMetrics.remove(metric) } else { displayMetrics.insert(metric) }
+    }
+
+    /// Validation automatique : temps écoulé (étape chronométrée), ou objectif atteint sur le rameur (calories, distance)
+    /// quand le téléphone est relié à la bonne machine. Sinon : au tap, comme d'habitude.
+    private func validateAutomatically() {
+        guard state.phase == .running, completionTime == nil, currentStepIndex < steps.count,
+              let setElapsed = state.blockElapsed else { return }
+        let step = steps[currentStepIndex]
+        if step.type == .time, step.value > 0, setElapsed - stepStart >= step.value {
+            tap()
             return
         }
-        guard let target = calorieTarget, total - base >= target else { return }
-        tap()
+        guard ergApplies, let reading = erg?.reading else { return }
+        tracker.observe(reading)
+        if let target = calorieTarget, let done = tracker.calories(for: reading), done >= target {
+            tap()
+        } else if let target = distanceTarget, let done = tracker.distance(for: reading), done >= target {
+            tap()
+        }
     }
 
     /// FC affichée pendant la séance (« ♥ 142 »).

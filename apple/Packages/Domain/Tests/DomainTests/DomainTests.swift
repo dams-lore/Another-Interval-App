@@ -335,3 +335,84 @@ import Domain
         #expect(PM5Parser.additionalStatus2(Data([1, 2, 3, 4, 5, 6, 7]), into: ErgReading()) == nil)
     }
 }
+
+@Suite struct ErgMachineTests {
+    @Test func machineTypesFromTheMonitor() {
+        #expect(ErgMachine(typeCode: 0) == .row)
+        #expect(ErgMachine(typeCode: 224) == .row)
+        #expect(ErgMachine(typeCode: 128) == .ski)
+        #expect(ErgMachine(typeCode: 225) == .ski)
+        #expect(ErgMachine(typeCode: 192) == .bike)
+        #expect(ErgMachine(typeCode: 226) == .bike)
+        #expect(ErgMachine(typeCode: 64) == nil)           // dynamomètre : pas une machine d'entraînement
+    }
+
+    @Test func machineFromMovementName() {
+        #expect(ErgMachine.machine(forMovement: "Row - Sprint") == .row)
+        #expect(ErgMachine.machine(forMovement: "SkiErg") == .ski)
+        #expect(ErgMachine.machine(forMovement: "Bike") == .bike)
+        #expect(ErgMachine.machine(forMovement: "Run") == nil)
+        #expect(ErgMachine.machine(forMovement: "Pull-ups") == nil)
+    }
+
+    @Test func strokeDataGivesPowerAndCalorieRate() throws {
+        // 210 W = 0x00D2 ; 820 cal/h = 0x0334
+        let frame: [UInt8] = [0, 0, 0, 0xD2, 0x00, 0x34, 0x03, 0, 0] + [UInt8](repeating: 0, count: 9)
+        let reading = try #require(PM5Parser.additionalStrokeData(Data(frame), into: ErgReading()))
+        #expect(reading.powerWatts == 210)
+        #expect(reading.caloriesPerHour == 820)
+        #expect(PM5Parser.additionalStrokeData(Data([1, 2, 3]), into: ErgReading()) == nil)
+    }
+
+    @Test func additionalStatus1AnnouncesTheMachineType() throws {
+        var frame = [UInt8](repeating: 0, count: 17)
+        frame[16] = 128                                   // SkiErg
+        let reading = try #require(PM5Parser.additionalStatus1(Data(frame), into: ErgReading()))
+        #expect(reading.machine == .ski)
+    }
+}
+
+@Suite struct ErgStepTrackerTests {
+    @Test func countsCaloriesAndDistanceSinceTheStartOfTheStep() {
+        var tracker = ErgStepTracker()
+        tracker.begin(with: ErgReading(distanceMeters: 1000, calories: 100), at: 0)
+        let now = ErgReading(distanceMeters: 1250, calories: 112)
+        #expect(tracker.calories(for: now) == 12)
+        #expect(tracker.distance(for: now) == 250)
+    }
+
+    @Test func averagesAtTheEndOfTheStep() {
+        var tracker = ErgStepTracker()
+        tracker.begin(with: ErgReading(distanceMeters: 0, calories: 0), at: 100)
+        for watts in [200, 220, 240] { tracker.observe(ErgReading(distanceMeters: 100, calories: 5, powerWatts: watts)) }
+        let end = ErgReading(distanceMeters: 500, calories: 20, powerWatts: 230)
+        let metrics = tracker.metrics(for: end, at: 190)               // 90 s sur l'étape
+        #expect(metrics?.calories == 20)
+        #expect(metrics?.distanceMeters == 500)
+        #expect(metrics?.avgWatts == 220)                              // moyenne de 200, 220, 240
+        #expect(abs((metrics?.avgPaceSecondsPer500m ?? 0) - 90) < 0.001)   // 500 m en 90 s
+        #expect(metrics?.avgCaloriesPerHour == 800)                    // 20 cal en 90 s
+    }
+
+    @Test func aMonitorCounterResetRestartsFromZero() {
+        var tracker = ErgStepTracker()
+        tracker.begin(with: ErgReading(calories: 500), at: 0)
+        tracker.observe(ErgReading(calories: 3))
+        #expect(tracker.calories(for: ErgReading(calories: 15)) == 12)
+    }
+
+    @Test func nothingMeasuredGivesNoMetrics() {
+        var tracker = ErgStepTracker()
+        tracker.begin(with: nil, at: 0)
+        #expect(tracker.metrics(for: nil, at: 30) == nil)
+    }
+
+    @Test func stepSplitsKeepTheirMetricsAndOldOnesStillDecode() throws {
+        let split = StepSplit(stepIndex: 0, movement: "Row", duration: 53, metrics: StepMetrics(calories: 12, avgWatts: 210))
+        let decoded = try JSONDecoder().decode(StepSplit.self, from: JSONEncoder().encode(split))
+        #expect(decoded.calories == 12)
+        #expect(decoded.avgWatts == 210)
+        let old = Data(#"{"stepIndex":0,"movement":"Row","duration":53}"#.utf8)   // enregistré avant les mesures
+        #expect(try JSONDecoder().decode(StepSplit.self, from: old).calories == nil)
+    }
+}

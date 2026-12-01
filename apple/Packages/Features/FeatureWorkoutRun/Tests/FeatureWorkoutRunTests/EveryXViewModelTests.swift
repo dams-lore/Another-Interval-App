@@ -420,6 +420,114 @@ import TestSupport
     }
 }
 
+@MainActor @Suite struct EveryXErgV2Tests {
+    private func workout() -> Workout {
+        Workout(
+            name: "Mix", format: .emom,
+            steps: [
+                Step(type: .reps, movement: "Row", value: 12, unit: "cal"),
+                Step(type: .distance, movement: "Ski", value: 500, unit: "m"),
+                Step(type: .time, movement: "Rest", value: 30, unit: "s"),
+            ],
+            rounds: 2, intervalSeconds: 300
+        )
+    }
+
+    private func make(_ clock: TestClock, _ erg: FakeErgSource?) -> EveryXViewModel {
+        let model = EveryXViewModel(workout: workout(), clock: clock, erg: erg)
+        model.countdown = 0
+        return model
+    }
+
+    @Test func machineIsDeducedFromTheMovementOfMeasurableSteps() {
+        let clock = TestClock()
+        let model = make(clock, FakeErgSource(calories: 0))
+        model.start()
+        clock.advance(by: 1); model.refresh()
+        #expect(model.currentMachine == .row)
+        model.tap()
+        #expect(model.currentMachine == .ski)
+    }
+
+    @Test func aRepsStepNamedAfterAMachineIsNotAMachineStep() {
+        let workout = Workout(name: "Burpees", format: .emom, steps: [Step(type: .reps, movement: "Burpees Over Row", value: 15)], rounds: 1, intervalSeconds: 300)
+        let model = EveryXViewModel(workout: workout, clock: TestClock())
+        #expect(model.currentMachine == nil)
+    }
+
+    @Test func aDifferentConnectedMachineIsIgnored() {
+        let clock = TestClock()
+        let erg = FakeErgSource(calories: 0)
+        erg.reading = ErgReading(machine: .bike, calories: 0)      // le téléphone est relié au bike, l'étape est « Row »
+        let model = make(clock, erg)
+        model.start()
+        clock.advance(by: 1); model.refresh()
+        erg.reading = ErgReading(machine: .bike, calories: 50)
+        clock.advance(by: 30); model.refresh()
+        #expect(model.stepNumber == 1)                             // rien de validé : on reste au tap
+        #expect(model.liveMetrics.isEmpty)
+    }
+
+    @Test func distanceStepsAreValidatedAutomatically() {
+        let clock = TestClock()
+        let erg = FakeErgSource()
+        erg.reading = ErgReading(machine: .row, distanceMeters: 0, calories: 0)
+        let model = make(clock, erg)
+        model.start()
+        clock.advance(by: 1); model.refresh()
+        erg.reading = ErgReading(machine: .row, distanceMeters: 0, calories: 12)
+        clock.advance(by: 20); model.refresh()                     // 12 cal : étape 1 faite
+        #expect(model.stepNumber == 2)
+        erg.reading = ErgReading(machine: .ski, distanceMeters: 0, calories: 12)
+        clock.advance(by: 1); model.refresh()
+        erg.reading = ErgReading(machine: .ski, distanceMeters: 480, calories: 20)
+        clock.advance(by: 60); model.refresh()
+        #expect(model.stepNumber == 2)                             // 480 m sur 500
+        erg.reading = ErgReading(machine: .ski, distanceMeters: 505, calories: 21)
+        clock.advance(by: 5); model.refresh()
+        #expect(model.stepNumber == 3)                             // 500 m atteints
+    }
+
+    @Test func timedStepsAdvanceOnTheirOwnEvenWithoutARower() {
+        let clock = TestClock()
+        let model = make(clock, nil)
+        model.start()
+        clock.advance(by: 10); model.refresh()
+        model.tap()                                                // « Row » au tap
+        model.tap()                                                // « Ski » au tap
+        #expect(model.stepNumber == 3)                             // le repos de 30 s démarre
+        clock.advance(by: 31); model.refresh()
+        #expect(model.isResting)                                   // dernière étape finie : le set est terminé
+    }
+
+    @Test func splitsCarryTheRowerMetrics() {
+        let clock = TestClock()
+        let erg = FakeErgSource()
+        erg.reading = ErgReading(machine: .row, distanceMeters: 0, calories: 0, powerWatts: 200)
+        let collector = ReportCollector()
+        let model = EveryXViewModel(workout: workout(), clock: clock, onFinished: { collector.items.append($0) }, erg: erg)
+        model.countdown = 0
+        model.start()
+        clock.advance(by: 5); model.refresh()
+        erg.reading = ErgReading(machine: .row, distanceMeters: 100, calories: 12, powerWatts: 220)
+        clock.advance(by: 25); model.refresh()                     // 12 cal : étape 1 validée
+        model.stop()
+        let split = collector.items.first?.setResults.first?.splits.first
+        #expect(split?.calories == 12)
+        #expect(split?.avgWatts != nil)
+    }
+
+    @Test func displayedDataFollowsTheWorkoutThenTheUsersChoice() {
+        let model = make(TestClock(), nil)
+        #expect(model.displayMetrics == [.calories, .distance, .pace])
+        model.toggleMetric(.watts)
+        model.toggleMetric(.pace)
+        #expect(model.displayMetrics == [.calories, .distance, .watts])
+        let burpees = EveryXViewModel(workout: Workout(name: "B", format: .emom, steps: [Step(type: .reps, movement: "Burpees", value: 10)], rounds: 1), clock: TestClock())
+        #expect(burpees.displayMetrics == [.calories])
+    }
+}
+
 /// Reçoit les séances enregistrées pendant les tests.
 @MainActor final class SavedCollector {
     var items: [Workout] = []

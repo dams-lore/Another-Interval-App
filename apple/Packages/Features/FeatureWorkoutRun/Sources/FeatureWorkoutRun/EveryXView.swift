@@ -108,6 +108,27 @@ struct EveryXSetupView: View {
                         }
                     }
 
+                    if model.erg != nil {
+                        card {
+                            Text("DONNÉES AFFICHÉES PENDANT LA SÉANCE")
+                                .font(.system(size: 12, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textSecondary)
+                            HStack(spacing: 8) {
+                                ForEach(ErgMetric.allCases) { metric in
+                                    let selected = model.displayMetrics.contains(metric)
+                                    Button { model.toggleMetric(metric) } label: {
+                                        Text(metric.title)
+                                            .font(.system(size: 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                                            .foregroundStyle(selected ? Color.white : DS.Colors.textSecondary)
+                                            .padding(.horizontal, 12).padding(.vertical, 9)
+                                            .background(selected ? DS.Colors.textPrimary : Color.white.opacity(0.4), in: Capsule())
+                                    }
+                                }
+                            }
+                            Text("Affichées seulement quand ton téléphone est relié à la machine de l'étape (Row, Ski, Bike). Sinon, tu valides au tap.")
+                                .font(.system(size: 13)).foregroundStyle(DS.Colors.textSecondary)
+                        }
+                    }
+
                     card {
                         HStack {
                             Text("Départ dans")
@@ -213,6 +234,13 @@ struct EveryXRunView: View {
     let model: EveryXViewModel
     let onClose: () -> Void
 
+    @State private var showErgPicker = false
+
+    private var ergChipTitle: String {
+        if let state = model.erg?.state, case .connected = state { return "Erg ●" }
+        return "Erg ○"
+    }
+
     var body: some View {
         let resting = model.isResting
         let ink = resting ? DS.Colors.gymBackground : Color.black
@@ -238,12 +266,31 @@ struct EveryXRunView: View {
         .contentShape(Rectangle())
         .onTapGesture { model.tap() }
         .keepScreenAwake()
+        .sheet(isPresented: $showErgPicker) {
+            if let source = model.erg {
+                DevicePickerView(
+                    title: "Rameur Concept2",
+                    help: "Relie ton téléphone à la machine que tu utilises (une seule à la fois). Les autres étapes restent au tap.",
+                    source: source,
+                    connectedDetail: { source.reading?.calories.map { "\($0) cal" } },
+                    onClose: { showErgPicker = false }
+                )
+            }
+        }
     }
 
     private func topBar(resting: Bool, ink: Color) -> some View {
         HStack {
             pill("Stop", ink: ink, resting: resting) { model.stop(); onClose() }
             Spacer()
+            if model.erg != nil {
+                Button { showErgPicker = true } label: {
+                    Text(ergChipTitle)
+                        .font(.system(size: 18, weight: .heavy)).foregroundStyle(ink)
+                        .padding(.horizontal, 14).padding(.vertical, 12)
+                        .background(pillBackground(resting: resting), in: Capsule())
+                }
+            }
             if let bpm = model.currentBPM {
                 Text("♥ \(bpm)")
                     .font(.system(size: 22, weight: .heavy).monospacedDigit())
@@ -292,9 +339,14 @@ struct EveryXRunView: View {
             bigTimer(model.windowRemainingText, ink: ink)
             Text("Set en cours \(model.setElapsedText)")
                 .font(.system(size: 24, weight: .bold)).foregroundStyle(ink.opacity(0.55))
-            if let target = model.calorieTarget, let done = model.stepCalories {
-                Text("\(min(done, target)) / \(target) cal")
-                    .font(.system(size: 28, weight: .heavy).monospacedDigit()).foregroundStyle(ink)
+            if !model.liveMetrics.isEmpty {
+                HStack(spacing: 18) {
+                    ForEach(model.liveMetrics) { item in
+                        Text(item.value)
+                            .font(.system(size: 26, weight: .heavy).monospacedDigit()).foregroundStyle(ink)
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                }
             }
             segments(ink: ink)
         }
@@ -539,8 +591,10 @@ public struct EveryXSummaryView: View {
                 Text(headline(for: result))
                     .font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
                 if !result.splits.isEmpty {
-                    Text(result.splits.map { "\($0.movement.lowercased()) \(RunFormat.short($0.duration))" }.joined(separator: " · "))
-                        .font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
+                    ForEach(Array(result.splits.enumerated()), id: \.offset) { _, split in
+                        Text("\(split.movement.lowercased()) \(RunFormat.short(split.duration))" + StepMetricsText.suffix(for: split))
+                            .font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
+                    }
                 }
             }
         }

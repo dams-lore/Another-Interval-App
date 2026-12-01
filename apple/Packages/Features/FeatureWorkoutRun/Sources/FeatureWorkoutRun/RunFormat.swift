@@ -32,9 +32,28 @@ public enum ResultText {
         if let average = summary.averageTime { lines.append("Moyenne \(RunFormat.short(average))") }
         for result in summary.results {
             let time = result.completionTime.map { RunFormat.short($0) } ?? "non fini"
-            let splits = result.splits.map { "\($0.movement.lowercased()) \(RunFormat.short($0.duration))" }.joined(separator: " · ")
+            let splits = result.splits.map { "\($0.movement.lowercased()) \(RunFormat.short($0.duration))" + StepMetricsText.suffix(for: $0) }.joined(separator: " · ")
             lines.append("Set \(result.setIndex + 1) : \(time)" + (splits.isEmpty ? "" : " (\(splits))"))
         }
         return lines.joined(separator: "\n")
+    }
+}
+
+/// Mesures d'une étape en texte court : « 12 cal · 210 W · 1:45/500m · 820 cal/h » (seulement celles qui existent).
+public enum StepMetricsText {
+    public static func parts(for split: StepSplit) -> [String] {
+        var parts: [String] = []
+        if let calories = split.calories { parts.append("\(calories) cal") }
+        if let distance = split.distanceMeters { parts.append("\(Int(distance.rounded())) m") }
+        if let watts = split.avgWatts { parts.append("\(watts) W") }
+        if let pace = split.avgPaceSecondsPer500m { parts.append("\(TimeFormat.short(pace))/500m") }
+        if let perHour = split.avgCaloriesPerHour { parts.append("\(perHour) cal/h") }
+        return parts
+    }
+
+    /// Complément à ajouter après le temps de l'étape (vide si aucune mesure).
+    public static func suffix(for split: StepSplit) -> String {
+        let parts = parts(for: split)
+        return parts.isEmpty ? "" : " (" + parts.joined(separator: ", ") + ")"
     }
 }

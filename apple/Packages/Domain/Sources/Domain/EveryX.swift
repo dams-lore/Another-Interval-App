@@ -5,11 +5,22 @@ public struct StepSplit: Sendable, Codable, Equatable {
     public var stepIndex: Int
     public var movement: String
     public var duration: TimeInterval
+    /// Mesures du rameur (facultatives : vides si le téléphone n'était pas relié à la machine).
+    public var calories: Int?
+    public var distanceMeters: Double?
+    public var avgWatts: Int?
+    public var avgPaceSecondsPer500m: Double?
+    public var avgCaloriesPerHour: Int?
 
-    public init(stepIndex: Int, movement: String, duration: TimeInterval) {
+    public init(stepIndex: Int, movement: String, duration: TimeInterval, metrics: StepMetrics? = nil) {
         self.stepIndex = stepIndex
         self.movement = movement
         self.duration = duration
+        calories = metrics?.calories
+        distanceMeters = metrics?.distanceMeters
+        avgWatts = metrics?.avgWatts
+        avgPaceSecondsPer500m = metrics?.avgPaceSecondsPer500m
+        avgCaloriesPerHour = metrics?.avgCaloriesPerHour
     }
 }
 

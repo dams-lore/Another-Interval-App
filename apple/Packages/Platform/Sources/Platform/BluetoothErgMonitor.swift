@@ -22,6 +22,7 @@ public final class BluetoothErgMonitor: NSObject, ErgSource {
     private static let generalStatus = CBUUID(string: "CE060031-43E5-11E4-916C-0800200C9A66")
     private static let additionalStatus1 = CBUUID(string: "CE060032-43E5-11E4-916C-0800200C9A66")
     private static let additionalStatus2 = CBUUID(string: "CE060033-43E5-11E4-916C-0800200C9A66")
+    private static let additionalStrokeData = CBUUID(string: "CE060036-43E5-11E4-916C-0800200C9A66")
 
     public override init() {
         super.init()
@@ -120,7 +121,7 @@ extension BluetoothErgMonitor: @preconcurrency CBCentralManagerDelegate, @precon
 
     public func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         for service in peripheral.services ?? [] where service.uuid == Self.rowingService {
-            peripheral.discoverCharacteristics([Self.generalStatus, Self.additionalStatus1, Self.additionalStatus2], for: service)
+            peripheral.discoverCharacteristics([Self.generalStatus, Self.additionalStatus1, Self.additionalStatus2, Self.additionalStrokeData], for: service)
         }
     }
 
@@ -137,6 +138,7 @@ extension BluetoothErgMonitor: @preconcurrency CBCentralManagerDelegate, @precon
         case Self.generalStatus: merge(PM5Parser.generalStatus(data, into: current))
         case Self.additionalStatus1: merge(PM5Parser.additionalStatus1(data, into: current))
         case Self.additionalStatus2: merge(PM5Parser.additionalStatus2(data, into: current))
+        case Self.additionalStrokeData: merge(PM5Parser.additionalStrokeData(data, into: current))
         default: break
         }
     }

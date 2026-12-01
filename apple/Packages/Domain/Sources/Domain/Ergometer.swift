@@ -1,8 +1,33 @@
 import Foundation
 
+/// Machines Concept2 reliées à un moniteur PM5.
+public enum ErgMachine: String, Sendable, Codable, Equatable {
+    case row, ski, bike
+
+    /// Type de machine annoncé par le moniteur (octet « Erg Machine Type » de la spécification).
+    public init?(typeCode: UInt8) {
+        switch typeCode {
+        case 0...20, 32, 224: self = .row           // RowErg (modèles B à E, dynamique, multi-erg)
+        case 128, 143, 225: self = .ski             // SkiErg
+        case 192...194, 207, 226: self = .bike      // BikeErg
+        default: return nil
+        }
+    }
+
+    /// Machine désignée par le nom d'un mouvement (« Row - Sprint », « Ski », « BikeErg »…), sinon `nil`.
+    public static func machine(forMovement name: String) -> ErgMachine? {
+        let words = name.lowercased().split { !$0.isLetter }.map(String.init)
+        if words.contains(where: { ["row", "rower", "rowerg", "rowing"].contains($0) }) { return .row }
+        if words.contains(where: { ["ski", "skierg", "skiing"].contains($0) }) { return .ski }
+        if words.contains(where: { ["bike", "bikeerg", "bikerg", "cycling"].contains($0) }) { return .bike }
+        return nil
+    }
+}
+
 /// Dernières données reçues d'un ergomètre Concept2 (moniteur PM5 : RowErg, SkiErg, BikeErg).
 /// Chaque champ reste `nil` tant que le moniteur ne l'a pas envoyé.
 public struct ErgReading: Sendable, Equatable {
+    public var machine: ErgMachine?
     /// Temps écoulé sur le moniteur, en secondes.
     public var elapsed: TimeInterval?
     public var distanceMeters: Double?
@@ -10,21 +35,31 @@ public struct ErgReading: Sendable, Equatable {
     public var calories: Int?
     /// Allure actuelle en secondes pour 500 m.
     public var paceSecondsPer500m: Double?
+    /// Puissance du dernier coup (rameur, ski) ou tour de pédale (bike), en watts.
+    public var powerWatts: Int?
+    /// Rythme de dépense instantané, en calories par heure.
+    public var caloriesPerHour: Int?
     public var strokeRate: Int?
     public var heartRate: Int?
 
     public init(
+        machine: ErgMachine? = nil,
         elapsed: TimeInterval? = nil,
         distanceMeters: Double? = nil,
         calories: Int? = nil,
         paceSecondsPer500m: Double? = nil,
+        powerWatts: Int? = nil,
+        caloriesPerHour: Int? = nil,
         strokeRate: Int? = nil,
         heartRate: Int? = nil
     ) {
+        self.machine = machine
         self.elapsed = elapsed
         self.distanceMeters = distanceMeters
         self.calories = calories
         self.paceSecondsPer500m = paceSecondsPer500m
+        self.powerWatts = powerWatts
+        self.caloriesPerHour = caloriesPerHour
         self.strokeRate = strokeRate
         self.heartRate = heartRate
     }
@@ -34,6 +69,86 @@ public struct ErgReading: Sendable, Equatable {
 @MainActor
 public protocol ErgSource: BluetoothSource {
     var reading: ErgReading? { get }
+}
+
+/// Données mesurées sur une étape (calories, distance, moyennes).
+public struct StepMetrics: Sendable, Equatable {
+    public var calories: Int?
+    public var distanceMeters: Double?
+    public var avgWatts: Int?
+    public var avgPaceSecondsPer500m: Double?
+    public var avgCaloriesPerHour: Int?
+
+    public init(calories: Int? = nil, distanceMeters: Double? = nil, avgWatts: Int? = nil, avgPaceSecondsPer500m: Double? = nil, avgCaloriesPerHour: Int? = nil) {
+        self.calories = calories
+        self.distanceMeters = distanceMeters
+        self.avgWatts = avgWatts
+        self.avgPaceSecondsPer500m = avgPaceSecondsPer500m
+        self.avgCaloriesPerHour = avgCaloriesPerHour
+    }
+}
+
+/// Suit une étape sur le rameur : calories et distance depuis son début, puissance moyenne, moyennes de fin d'étape.
+/// Pur et testable. Gère la remise à zéro des compteurs du moniteur (un nouveau workout recommence à 0).
+public struct ErgStepTracker: Sendable, Equatable {
+    private var startCalories: Int?
+    private var startDistance: Double?
+    private var startTime: TimeInterval = 0
+    private var powerSum = 0
+    private var powerCount = 0
+
+    public init() {}
+
+    /// Démarre le suivi d'une nouvelle étape à l'instant `time` (secondes, même repère que `metrics(at:)`).
+    public mutating func begin(with reading: ErgReading?, at time: TimeInterval) {
+        startCalories = reading?.calories
+        startDistance = reading?.distanceMeters
+        startTime = time
+        powerSum = 0
+        powerCount = 0
+    }
+
+    /// À appeler à chaque rafraîchissement : cumule la puissance pour en faire la moyenne.
+    public mutating func observe(_ reading: ErgReading?) {
+        guard let reading else { return }
+        if let calories = reading.calories {
+            if let start = startCalories { if calories < start { startCalories = calories } } else { startCalories = calories }
+        }
+        if let distance = reading.distanceMeters {
+            if let start = startDistance { if distance < start { startDistance = distance } } else { startDistance = distance }
+        }
+        if let power = reading.powerWatts, power > 0 {
+            powerSum += power
+            powerCount += 1
+        }
+    }
+
+    public func calories(for reading: ErgReading?) -> Int? {
+        guard let total = reading?.calories, let start = startCalories else { return nil }
+        return max(0, total - start)
+    }
+
+    public func distance(for reading: ErgReading?) -> Double? {
+        guard let total = reading?.distanceMeters, let start = startDistance else { return nil }
+        return max(0, total - start)
+    }
+
+    /// Bilan de l'étape à l'instant `time`. `nil` si le rameur n'a rien mesuré.
+    public func metrics(for reading: ErgReading?, at time: TimeInterval) -> StepMetrics? {
+        let calories = calories(for: reading)
+        let distance = distance(for: reading)
+        let duration = max(0, time - startTime)
+        var result = StepMetrics(calories: calories, distanceMeters: distance)
+        if powerCount > 0 { result.avgWatts = Int((Double(powerSum) / Double(powerCount)).rounded()) }
+        if let distance, distance >= 10, duration > 0 {
+            result.avgPaceSecondsPer500m = duration / (distance / 500)
+        }
+        if let calories, calories > 0, duration >= 5 {
+            result.avgCaloriesPerHour = Int((Double(calories) / duration * 3600).rounded())
+        }
+        let hasData = result.calories != nil || result.distanceMeters != nil || result.avgWatts != nil
+        return hasData ? result : nil
+    }
 }
 
 /// Décodage des messages Bluetooth du moniteur PM5 (spécification « Concept2 PM CSAFE Communication Definition »,
@@ -59,6 +174,17 @@ public enum PM5Parser {
         updated.heartRate = bytes[6] == 255 || bytes[6] == 0 ? nil : Int(bytes[6])
         let pace = Int(u16(bytes, 7))
         updated.paceSecondsPer500m = pace > 0 ? Double(pace) * 0.01 : nil
+        if bytes.count >= 17, let machine = ErgMachine(typeCode: bytes[16]) { updated.machine = machine }
+        return updated
+    }
+
+    /// Données de coup supplémentaires (0x0036, 18 octets) : puissance (W) puis dépense (cal/h).
+    public static func additionalStrokeData(_ data: Data, into reading: ErgReading) -> ErgReading? {
+        let bytes = [UInt8](data)
+        guard bytes.count >= 7 else { return nil }
+        var updated = reading
+        updated.powerWatts = Int(u16(bytes, 3))
+        updated.caloriesPerHour = Int(u16(bytes, 5))
         return updated
     }
 

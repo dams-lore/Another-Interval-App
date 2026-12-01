@@ -33,3 +33,20 @@ Récupérer calories, watts, allure et distance directement du moniteur PM5 (ce 
 - [ ] Le moniteur apparaît dans la liste (nom « PM5 … ») et se connecte pendant qu'ErgData est fermé.
 - [ ] Les calories avancent ; l'étape se valide à l'objectif.
 - [ ] Reconnexion après perte de signal ; comportement si ErgData est ouvert en même temps.
+
+## Attentes validées par Dams (01/12/2026)
+- **Machines** : RowErg, SkiErg, BikeErg ; **une seule connexion à la fois** (pas de connexion à toutes les machines de la salle). Changement de machine dans un WOD (ex. « 30 cal row, 500 m ski, 1\' repos × 5 ») : si le téléphone n'est pas relié à la machine de l'étape, **validation au tap**, rien n'est mesuré (reconnaissance de mouvement : version ultérieure).
+- **Affichage** pendant la séance, sur l'iPhone **et la montre** : calories, distance, allure, watts, au choix de l'utilisateur sur l'écran de départ à partir de la séance importée (calories pour DARK ZONE, watts pour les séances BikeErg du mercredi).
+- **Enregistré par étape** : calories, watts moyens, allure moyenne (temps / 500 m), calories moyennes par heure.
+- **Validation automatique** quand les calories, la distance ou le temps demandés sont atteints (étapes en reps : au tap).
+- **ErgData en même temps : non** ; pas besoin du Logbook Concept2.
+
+## Fait (v2)
+- Machine de l'étape déduite de son nom (Row / Ski / Bike, seulement pour les étapes en calories, distance ou temps) ; les données d'une autre machine sont ignorées.
+- Watts et calories par heure (message PM5 0x0036), type de machine (octet du message 0x0032), distance.
+- Mesures par étape enregistrées (calories, distance, watts moyens, allure moyenne, cal/h moyens) et affichées au récap.
+- Validation automatique par calories, distance (m, km, mi) et temps ; données affichées au choix (puces sur l'écran de départ) ; puce « Erg » pendant la séance pour se relier à une autre machine.
+
+## Reste à faire
+- Envoyer ces données à la montre (T-015).
+- Test avec un vrai PM5 (prévu mercredi ou jeudi).
