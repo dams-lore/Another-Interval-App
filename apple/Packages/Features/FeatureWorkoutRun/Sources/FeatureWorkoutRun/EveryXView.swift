@@ -49,10 +49,7 @@ struct EveryXSetupView: View {
                         Spacer()
                     }
                     VStack(alignment: .leading, spacing: 4) {
-                        TextField("Nom de la séance", text: Binding(get: { model.workout.name }, set: { model.rename($0) }), axis: .vertical)
-                            .font(.system(size: 34, weight: .heavy)).tracking(-1)
-                            .foregroundStyle(DS.Colors.textPrimary)
-                            .submitLabel(.done)
+                        TitleField(text: Binding(get: { model.workout.name }, set: { model.rename($0) }))
                         Text("Touche le titre pour le modifier")
                             .font(.system(size: 12)).foregroundStyle(DS.Colors.textTertiary)
                     }

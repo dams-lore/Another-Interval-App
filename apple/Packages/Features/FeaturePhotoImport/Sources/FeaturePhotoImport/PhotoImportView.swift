@@ -122,8 +122,7 @@ public struct PhotoImportView: View {
 
     private func review(_ workout: Workout) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            TextField("Nom de la séance", text: Binding(get: { workout.name }, set: { viewModel.rename($0) }), axis: .vertical)
-                .font(.system(size: 34, weight: .heavy)).tracking(-1).foregroundStyle(DS.Colors.textPrimary)
+            TitleField(text: Binding(get: { workout.name }, set: { viewModel.rename($0) }))
             Text("Touche le titre pour le modifier")
                 .font(.system(size: 12)).foregroundStyle(DS.Colors.textTertiary)
             ScrollView {

@@ -45,11 +45,7 @@ struct WorkoutDetailView: View {
                         Spacer()
                     }
                     VStack(alignment: .leading, spacing: 4) {
-                        TextField("Nom de la séance", text: $name, axis: .vertical)
-                            .font(.system(size: 34, weight: .heavy)).tracking(-1)
-                            .foregroundStyle(DS.Colors.textPrimary)
-                            .submitLabel(.done)
-                            .onSubmit(commitName)
+                        TitleField(text: $name, onCommit: commitName)
                         Text("Touche le titre pour le modifier")
                             .font(.system(size: 12)).foregroundStyle(DS.Colors.textTertiary)
                     }
