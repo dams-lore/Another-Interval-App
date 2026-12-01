@@ -67,6 +67,9 @@ public final class EveryXViewModel {
     /// Rameur Concept2 (facultatif) : valide automatiquement les étapes en calories.
     public let erg: (any ErgSource)?
     private var tracker = ErgStepTracker()
+    /// Montre reliée (facultative) : reçoit l'état de la séance, renvoie les actions (double tap).
+    public let wearable: (any WearableLink)?
+    private var lastSentWatchState: WatchState?
     /// Données à afficher pendant la séance : choisies par l'utilisateur sur l'écran de départ (par défaut selon les étapes).
     public var displayMetrics: Set<ErgMetric> = []
     public private(set) var hrSamples: [HRSample] = []
@@ -81,7 +84,8 @@ public final class EveryXViewModel {
         onFinished: (@MainActor (SessionRecord) -> Void)? = nil,
         onSave: (@MainActor (Workout) -> Void)? = nil,
         heartRate: (any HeartRateSource)? = nil,
-        erg: (any ErgSource)? = nil
+        erg: (any ErgSource)? = nil,
+        wearable: (any WearableLink)? = nil
     ) {
         self.workout = workout
         self.clock = clock
@@ -90,6 +94,7 @@ public final class EveryXViewModel {
         self.onSave = onSave
         self.heartRate = heartRate
         self.erg = erg
+        self.wearable = wearable
         displayMetrics = Self.defaultMetrics(for: workout)
     }
 
@@ -156,7 +161,57 @@ public final class EveryXViewModel {
         newEngine.start(at: clock.now())
         engine = newEngine
         hasStarted = true
+        wearable?.setActionHandler { [weak self] action in self?.handle(action) }
         refresh()
+    }
+
+    /// Action venue de la montre : mêmes effets que sur l'iPhone.
+    func handle(_ action: WatchAction) {
+        switch action {
+        case .stepDone: tap()
+        case .undo: undoSetCompletion()
+        case .pause: togglePause()
+        }
+        refresh()
+    }
+
+    /// État à envoyer à la montre ; `nil` tant que la séance n'est pas en cours (compte à rebours, fin).
+    var watchState: WatchState? {
+        guard hasStarted, state.phase == .running || state.phase == .paused else { return nil }
+        let resting = isResting
+        return WatchState(
+            setIndex: min(state.roundIndex + 1, setCount), setCount: setCount,
+            stepIndex: resting ? 0 : stepNumber, stepCount: steps.count,
+            stepTitle: resting ? "" : currentStepTitle,
+            remaining: Int((state.blockRemaining ?? 0).rounded(.up)), duration: Int(interval),
+            resting: resting, isPaused: state.phase == .paused,
+            metrics: resting ? [] : watchMetrics
+        )
+    }
+
+    /// Données du rameur au format court de la montre (« CAL 12 », « PACE 1:52 »…).
+    var watchMetrics: [WatchMetric] {
+        guard let reading = liveReading else { return [] }
+        var items: [WatchMetric] = []
+        for metric in ErgMetric.allCases where displayMetrics.contains(metric) {
+            switch metric {
+            case .calories:
+                if let done = tracker.calories(for: reading) { items.append(WatchMetric(label: "CAL", value: "\(done)")) }
+            case .distance:
+                if let done = tracker.distance(for: reading) { items.append(WatchMetric(label: "DIST", value: "\(Int(done)) m")) }
+            case .pace:
+                if let pace = reading.paceSecondsPer500m { items.append(WatchMetric(label: "PACE", value: TimeFormat.short(pace))) }
+            case .watts:
+                if let watts = reading.powerWatts { items.append(WatchMetric(label: "WATTS", value: "\(watts)")) }
+            }
+        }
+        return items
+    }
+
+    private func sendToWatch() {
+        guard let wearable, let current = watchState, current != lastSentWatchState else { return }
+        lastSentWatchState = current
+        wearable.send(current)
     }
 
     /// Met à jour l'affichage et déclenche les signaux (appelé ~5 fois par seconde).
@@ -166,6 +221,7 @@ public final class EveryXViewModel {
         recordHeartRate()
         syncSet()
         validateAutomatically()
+        sendToWatch()
         for event in detector.events(for: state) {
             guidance?.play(RunViewModel.cue(for: event))
         }

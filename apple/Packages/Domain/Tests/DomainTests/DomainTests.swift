@@ -416,3 +416,49 @@ import Domain
         #expect(try JSONDecoder().decode(StepSplit.self, from: old).calories == nil)
     }
 }
+
+
+@Suite struct WearableTests {
+    private func state(metrics: [WatchMetric] = []) -> WatchState {
+        WatchState(setIndex: 2, setCount: 6, stepIndex: 1, stepCount: 3, stepTitle: "Row 500 m",
+                   remaining: 183, duration: 300, resting: false, isPaused: false, metrics: metrics)
+    }
+
+    @Test func messageContainsEveryField() {
+        let message = state(metrics: [WatchMetric(label: "CAL", value: "12")]).message
+        #expect(message["type"] as? String == "workout_state")
+        #expect(message["mode"] as? String == "everyx")
+        #expect(message["setIndex"] as? Int == 2)
+        #expect(message["setCount"] as? Int == 6)
+        #expect(message["stepIndex"] as? Int == 1)
+        #expect(message["stepTitle"] as? String == "Row 500 m")
+        #expect(message["remaining"] as? Int == 183)
+        #expect(message["resting"] as? Bool == false)
+        let metrics = message["metrics"] as? [[String: String]]
+        #expect(metrics == [["l": "CAL", "v": "12"]])
+    }
+
+    @Test func metricsAreLimitedToThree() {
+        let many = (1...5).map { WatchMetric(label: "M\($0)", value: "\($0)") }
+        #expect(state(metrics: many).metrics.count == 3)
+    }
+
+    @Test func negativeTimesAreClampedToZero() {
+        let value = WatchState(setIndex: 1, setCount: 1, stepIndex: 1, stepCount: 1, stepTitle: "",
+                               remaining: -4, duration: -1, resting: false, isPaused: false, metrics: [])
+        #expect(value.remaining == 0)
+        #expect(value.duration == 0)
+    }
+
+    @Test func actionsAreDecodedFromWatchMessages() {
+        #expect(WatchAction(message: ["type": "user_action", "action": "step_done"]) == .stepDone)
+        #expect(WatchAction(message: ["type": "user_action", "action": "undo"]) == .undo)
+        #expect(WatchAction(message: ["type": "user_action", "action": "pause"]) == .pause)
+    }
+
+    @Test func unknownMessagesAreIgnored() {
+        #expect(WatchAction(message: ["type": "user_action", "action": "next_block"]) == nil)
+        #expect(WatchAction(message: ["type": "workout_state"]) == nil)
+        #expect(WatchAction(message: [:]) == nil)
+    }
+}
