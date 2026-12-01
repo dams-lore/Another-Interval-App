@@ -131,4 +131,12 @@ import TestSupport
         #expect(request.workout.id == DemoWorkout.darkZone.id)
         #expect(RunRequest(workout: past, isRedo: false).isRedo == false)
     }
+
+    @Test func anActivityDoneOnceOpensItsResultOtherwiseItsSheet() {
+        let first = SessionRecord(workout: DemoWorkout.darkZone, startedAt: Date(timeIntervalSince1970: 100), duration: 900)
+        let second = SessionRecord(workout: DemoWorkout.darkZone, startedAt: Date(timeIntervalSince1970: 200), duration: 900)
+        #expect(ActivitiesView.destination(forSessions: []) == .detail)
+        #expect(ActivitiesView.destination(forSessions: [first]) == .session(first))
+        #expect(ActivitiesView.destination(forSessions: [first, second]) == .detail)
+    }
 }

@@ -29,9 +29,7 @@ public struct PhotoImportView: View {
             DS.Colors.backgroundGradient.ignoresSafeArea()
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Button("Fermer", action: onClose)
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(DS.Colors.textPrimary)
+                    BackButton(action: onClose)
                     Spacer()
                 }
                 content

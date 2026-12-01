@@ -23,6 +23,7 @@ struct SessionDetailView: View {
                 DS.Colors.backgroundGradient.ignoresSafeArea()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
+                        BackButton(action: onClose)
                         Text(record.workout.name)
                             .font(.system(size: 30, weight: .heavy)).tracking(-1).foregroundStyle(DS.Colors.textPrimary)
                         Text(record.startedAt.formatted(.dateTime.weekday(.wide).day().month().hour().minute()))
@@ -34,12 +35,6 @@ struct SessionDetailView: View {
                         }
                         RecapCard(header: record.workout.recapHeader, lines: record.workout.recapLines, footnote: nil)
                         redoButton
-                        Button(action: onClose) {
-                            Text("Fermer")
-                                .font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.Colors.textPrimary)
-                                .frame(maxWidth: .infinity).frame(height: 48)
-                                .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
-                        }
                     }
                     .padding(20)
                 }

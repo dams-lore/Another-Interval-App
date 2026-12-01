@@ -45,8 +45,7 @@ struct EveryXSetupView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        Button("Fermer", action: onClose)
-                            .font(.system(size: 15, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                        BackButton(action: onClose)
                         Spacer()
                     }
                     VStack(alignment: .leading, spacing: 4) {
@@ -380,6 +379,7 @@ public struct EveryXSummaryView: View {
             DS.Colors.backgroundGradient.ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    BackButton(action: onClose)
                     Text("\(workout.name.uppercased()) TERMINÉE")
                         .font(.system(size: 15, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.accentPurple)
                     HStack(alignment: .lastTextBaseline, spacing: 12) {
@@ -394,11 +394,11 @@ public struct EveryXSummaryView: View {
                         statCard(summary.spread, "Écart")
                     }
                     setBySet(summary)
-                    HStack(spacing: 12) {
-                        ShareLink(item: shareText) {
-                            actionLabel("Copier le résultat")
-                        }
-                        Button(action: onClose) { actionLabel("Terminer") }
+                    // « Copier le résultat » : une action en texte simple, entre le détail des sets et Redo.
+                    ShareLink(item: shareText) {
+                        Text("Copier le résultat")
+                            .font(.system(size: 17, weight: .semibold)).foregroundStyle(DS.Colors.accentPurple)
+                            .frame(maxWidth: .infinity).padding(.vertical, 6)
                     }
                     if let onRedo {
                         Button(action: onRedo) {
@@ -503,12 +503,5 @@ public struct EveryXSummaryView: View {
             .clipShape(RoundedRectangle(cornerRadius: 8))
         }
         .frame(height: 22)
-    }
-
-    private func actionLabel(_ title: String) -> some View {
-        Text(title)
-            .font(.system(size: 18, weight: .semibold)).foregroundStyle(DS.Colors.textPrimary)
-            .frame(maxWidth: .infinity).frame(height: 60)
-            .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: 24))
     }
 }

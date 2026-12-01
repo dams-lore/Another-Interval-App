@@ -106,7 +106,17 @@ struct RootView: View {
             .tabItem { Label("Home", systemImage: "house.fill") }
             .tag(AppTab.home)
 
-            ActivitiesView(store: store, onNew: openImport, onOpen: { detail = $0 })
+            ActivitiesView(
+                store: store,
+                onNew: openImport,
+                onOpen: openActivity,
+                onRename: { workout, name in
+                    var renamed = workout
+                    renamed.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !renamed.name.isEmpty { Task { await store.save(renamed) } }
+                },
+                onDelete: { workout in Task { await store.delete(workout) } }
+            )
                 .tabItem { Label("Activities", systemImage: "figure.run") }
                 .tag(AppTab.activities)
         }
@@ -180,6 +190,15 @@ struct RootView: View {
                 },
                 onClose: { viewingSession = nil }
             )
+        }
+    }
+
+    /// Activité faite une seule fois : on va directement à son résultat ; sinon sa fiche (avec la liste des sessions s'il y en a plusieurs).
+    private func openActivity(_ workout: Workout) {
+        let sessions = store.sessions.filter { $0.workout.id == workout.id }
+        switch ActivitiesView.destination(forSessions: sessions) {
+        case .session(let record): viewingSession = record
+        case .detail: detail = workout
         }
     }
 

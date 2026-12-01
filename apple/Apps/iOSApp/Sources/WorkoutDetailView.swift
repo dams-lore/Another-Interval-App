@@ -41,8 +41,7 @@ struct WorkoutDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        Button("Fermer") { commitName(); onClose() }
-                            .font(.system(size: 15, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                        BackButton { commitName(); onClose() }
                         Spacer()
                     }
                     VStack(alignment: .leading, spacing: 4) {
@@ -93,13 +92,15 @@ struct WorkoutDetailView: View {
 
     @ViewBuilder
     private var sessionsSection: some View {
+        if !sessions.isEmpty {
+            sessionsList
+        }
+    }
+
+    private var sessionsList: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("SESSIONS")
                 .font(.system(size: 10, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textTertiary)
-            if sessions.isEmpty {
-                Text("Pas encore de session pour cette séance.")
-                    .font(.system(size: 14)).foregroundStyle(DS.Colors.textSecondary)
-            }
             ForEach(sessions) { record in
                 Button { openedSession = record } label: {
                     HStack {

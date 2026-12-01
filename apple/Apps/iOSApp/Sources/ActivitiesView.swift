@@ -7,8 +7,13 @@ struct ActivitiesView: View {
     let store: LibraryStore
     let onNew: () -> Void
     let onOpen: (Workout) -> Void
+    let onRename: (Workout, String) -> Void
+    let onDelete: (Workout) -> Void
 
     @State private var query = ""
+    @State private var renaming: Workout?
+    @State private var renameDraft = ""
+    @State private var deleting: Workout?
 
     private var filtered: [Workout] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -36,6 +41,27 @@ struct ActivitiesView: View {
                 }
                 .padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 40)
             }
+        }
+        .alert("Renommer", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Nom de la séance", text: $renameDraft)
+            Button("OK") {
+                if let target = renaming { onRename(target, renameDraft) }
+                renaming = nil
+            }
+            Button("Annuler", role: .cancel) { renaming = nil }
+        }
+        .confirmationDialog(
+            "Supprimer cette séance ?",
+            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Supprimer", role: .destructive) {
+                if let target = deleting { onDelete(target) }
+                deleting = nil
+            }
+            Button("Annuler", role: .cancel) { deleting = nil }
+        } message: {
+            Text("Ton historique de sessions reste conservé.")
         }
     }
 
@@ -86,6 +112,23 @@ struct ActivitiesView: View {
             .overlay(RoundedRectangle(cornerRadius: DS.Radius.chip).stroke(DS.Colors.glassBorder, lineWidth: 1))
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            Button("Renommer", systemImage: "pencil") {
+                renameDraft = workout.name
+                renaming = workout
+            }
+            Button("Supprimer", systemImage: "trash", role: .destructive) { deleting = workout }
+        }
+    }
+
+    /// Où mène un tap sur une activité : jamais faite ou faite plusieurs fois → sa fiche ; faite une seule fois → son résultat.
+    enum Destination: Equatable {
+        case detail
+        case session(SessionRecord)
+    }
+
+    static func destination(forSessions sessions: [SessionRecord]) -> Destination {
+        sessions.count == 1 ? .session(sessions[0]) : .detail
     }
 
     /// « 6 blocs · 8 rounds · 3 sessions » (Figma).
