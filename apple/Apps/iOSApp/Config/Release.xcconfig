@@ -1,0 +1,5 @@
+// Réglages de la version Release : serveur de production à renseigner avant la bêta (projet Supabase « prod »).
+// Statistiques anonymes (TelemetryDeck) : identifiant public de l'app.
+TELEMETRYDECK_APP_ID = C2BD38CE-7B70-47DE-92B8-F45F5B575091
+SUPABASE_HOST = kxvwahwyvzialljddaes.supabase.co
+SUPABASE_PUBLISHABLE_KEY = sb_publishable_TrEORKmJhvdUgEc5etN_Jg_9H5cPYK1

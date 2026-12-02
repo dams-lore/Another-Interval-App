@@ -38,6 +38,9 @@ class CommManager {
 }
 
 class MessageCallback extends Communications.ConnectionListener {
+    function initialize() {
+        Communications.ConnectionListener.initialize();
+    }
     function onComplete() as Void {
         System.println("OK");
     }
