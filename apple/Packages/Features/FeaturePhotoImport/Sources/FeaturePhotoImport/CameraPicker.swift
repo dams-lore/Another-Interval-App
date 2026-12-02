@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Indique si l'appareil photo est utilisable (faux sur le simulateur et hors iPhone).
-enum CameraSupport {
+@MainActor enum CameraSupport {
     static var isAvailable: Bool {
         #if canImport(UIKit)
         UIImagePickerController.isSourceTypeAvailable(.camera)
