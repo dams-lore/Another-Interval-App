@@ -20,20 +20,48 @@ public struct WorkoutImportDTO: Codable, Sendable, Equatable {
         }
     }
 
+    /// Une partie d'une séance composite (« AMRAP 15' », « Repos 3' », …).
+    public struct PartDTO: Codable, Sendable, Equatable {
+        public var title: String?
+        public var format: String
+        public var capTime: Double?
+        public var rounds: Double?
+        public var intervalSeconds: Double?
+        public var steps: [StepDTO]
+
+        enum CodingKeys: String, CodingKey {
+            case title, format, rounds, steps
+            case capTime = "cap_time"
+            case intervalSeconds = "interval_seconds"
+        }
+
+        public init(title: String? = nil, format: String, capTime: Double? = nil, rounds: Double? = nil, intervalSeconds: Double? = nil, steps: [StepDTO]) {
+            self.title = title
+            self.format = format
+            self.capTime = capTime
+            self.rounds = rounds
+            self.intervalSeconds = intervalSeconds
+            self.steps = steps
+        }
+    }
+
     public var name: String?
     public var format: String
     public var capTime: Double?
     public var rounds: Double?
     public var intervalSeconds: Double?
     public var steps: [StepDTO]
+    /// Séance composite : si présent et non vide, remplace les champs « à plat » ci-dessus.
+    public var parts: [PartDTO]?
 
     enum CodingKeys: String, CodingKey {
-        case name, format, rounds, steps
+        case name, format, rounds, steps, parts
         case capTime = "cap_time"
         case intervalSeconds = "interval_seconds"
     }
 
-    public init(name: String? = nil, format: String, capTime: Double? = nil, rounds: Double? = nil, intervalSeconds: Double? = nil, steps: [StepDTO]) {
+    public init(name: String? = nil, format: String, capTime: Double? = nil, rounds: Double? = nil, intervalSeconds: Double? = nil, steps: [StepDTO], parts: [PartDTO]? = nil) {
+        self.parts = parts
         self.name = name
         self.format = format
         self.capTime = capTime

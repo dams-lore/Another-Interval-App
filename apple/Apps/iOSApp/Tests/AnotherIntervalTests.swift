@@ -119,6 +119,8 @@ import TestSupport
         #expect(ActivitiesView.meta(for: DemoWorkout.darkZone, sessionCount: 3) == "4 blocs · 6 rounds · 3 sessions")
         #expect(ActivitiesView.meta(for: DemoWorkout.amrap, sessionCount: 1) == "3 blocs · 12'00 cap · 1 session")
         #expect(ActivitiesView.meta(for: DemoWorkout.fran, sessionCount: 0).hasSuffix("no session yet"))
+        let composite = Workout(name: "C", format: .amrap, steps: DemoWorkout.amrap.steps, capTime: 900, followingParts: [.rest(seconds: 180)])
+        #expect(ActivitiesView.meta(for: composite, sessionCount: 0).hasPrefix("2 parties · 15'00 cap"))
     }
 
     @Test func aRedoRequestKeepsThePastValuesAndIsMarkedAsRedo() {

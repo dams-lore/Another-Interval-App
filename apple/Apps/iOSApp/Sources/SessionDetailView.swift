@@ -34,7 +34,9 @@ struct SessionDetailView: View {
                             statCard("\(record.roundsCompleted)", "Tours")
                             statCard(record.workout.formatLabel, "Format")
                         }
-                        RecapCard(header: record.workout.recapHeader, lines: record.workout.recapLines, footnote: nil)
+                        ForEach(Array(record.workout.recapSections.enumerated()), id: \.offset) { _, section in
+                            RecapCard(header: section.header, lines: section.lines, footnote: nil)
+                        }
                         redoButton
                     }
                     .padding(20)

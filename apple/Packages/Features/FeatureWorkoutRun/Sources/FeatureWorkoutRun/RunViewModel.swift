@@ -20,6 +20,8 @@ public final class RunViewModel {
     private let clock: any AppClock
     private let guidance: (any GuidanceOutput)?
     private let onFinished: (@MainActor (SessionRecord) -> Void)?
+    /// Appelé une seule fois à la fin, quelle que soit la durée (sert à enchaîner les parties d'une séance).
+    private let onEnded: (@MainActor (_ elapsed: TimeInterval, _ roundsCompleted: Int) -> Void)?
     private var startedAt: Date?
     private var reported = false
 
@@ -28,8 +30,10 @@ public final class RunViewModel {
         clock: any AppClock = SystemClock(),
         countdown: TimeInterval = 10,
         guidance: (any GuidanceOutput)? = nil,
-        onFinished: (@MainActor (SessionRecord) -> Void)? = nil
+        onFinished: (@MainActor (SessionRecord) -> Void)? = nil,
+        onEnded: (@MainActor (_ elapsed: TimeInterval, _ roundsCompleted: Int) -> Void)? = nil
     ) {
+        self.onEnded = onEnded
         self.workout = workout
         self.clock = clock
         self.guidance = guidance
@@ -52,6 +56,7 @@ public final class RunViewModel {
     private func reportIfFinished() {
         guard state.phase == .finished, !reported, let startedAt else { return }
         reported = true
+        onEnded?(state.elapsed, state.roundsCompleted)
         guard state.elapsed >= 5 else { return }
         onFinished?(SessionRecord(workout: workout, startedAt: startedAt, duration: state.elapsed, roundsCompleted: state.roundsCompleted))
     }

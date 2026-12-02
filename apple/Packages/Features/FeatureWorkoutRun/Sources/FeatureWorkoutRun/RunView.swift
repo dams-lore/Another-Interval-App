@@ -7,10 +7,23 @@ import DesignSystem
 /// Polices : Manrope n'est pas encore embarquée, police système en attendant.
 public struct RunView: View {
     let viewModel: RunViewModel
+    let partLabel: String?
+    let onStart: (() -> Void)?
+    let onStop: (() -> Void)?
     let onClose: () -> Void
 
-    public init(viewModel: RunViewModel, onClose: @escaping () -> Void = {}) {
+    /// `onStart` / `onStop` : à fournir quand une autre entité pilote la séance (séance en plusieurs parties).
+    public init(
+        viewModel: RunViewModel,
+        partLabel: String? = nil,
+        onStart: (() -> Void)? = nil,
+        onStop: (() -> Void)? = nil,
+        onClose: @escaping () -> Void = {}
+    ) {
         self.viewModel = viewModel
+        self.partLabel = partLabel
+        self.onStart = onStart
+        self.onStop = onStop
         self.onClose = onClose
     }
 
@@ -41,11 +54,19 @@ public struct RunView: View {
         }
     }
 
+    private func startRun() {
+        if let onStart { onStart() } else { viewModel.start() }
+    }
+
+    private func stopRun() {
+        if let onStop { onStop() } else { viewModel.stop() }
+    }
+
     // MARK: - Barre du haut
 
     private func topBar(gym: Bool) -> some View {
         HStack(spacing: 6) {
-            Button(action: { viewModel.stop(); onClose() }) {
+            Button(action: { stopRun(); onClose() }) {
                 Text("■  Stop")
                     .font(.system(size: gym ? 14 : 15, weight: .bold))
                     .foregroundStyle(gym ? Color.black : DS.Colors.accentError)
@@ -61,6 +82,7 @@ public struct RunView: View {
                     .padding(.horizontal, 14).padding(.vertical, 7)
                     .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: DS.Radius.chip))
             } else {
+                if let partLabel { pill(partLabel) }
                 pill(viewModel.roundText)
                 pill(viewModel.totalTimerText)
             }
@@ -208,7 +230,7 @@ public struct RunView: View {
         let phase = viewModel.state.phase
         VStack(spacing: 12) {
             if phase == .idle {
-                bigButton("▶  Démarrer", gym: gym) { viewModel.start() }
+                bigButton("▶  Démarrer", gym: gym) { startRun() }
             } else if viewModel.isFinished {
                 bigButton("Terminé", gym: gym) { onClose() }
             } else {

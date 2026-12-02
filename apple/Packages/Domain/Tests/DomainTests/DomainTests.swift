@@ -540,3 +540,72 @@ import Domain
         #expect(CSAFE.frame([0x01, 0x02]) == Data([0xF1, 0x01, 0x02, 0x03, 0xF2]))
     }
 }
+
+@Suite struct MultiPartWorkoutTests {
+    private func hyrox() -> Workout {
+        Workout(
+            name: "HYROX",
+            format: .amrap,
+            steps: [Step(type: .reps, movement: "Bike", value: 10, unit: "cal")],
+            capTime: 900,
+            followingParts: [
+                .rest(seconds: 180),
+                WorkoutPart(title: "AMRAP 15'", format: .amrap, steps: [Step(type: .reps, movement: "Row", value: 10, unit: "cal")], capTime: 900),
+            ]
+        )
+    }
+
+    @Test func listsAllPartsInOrder() {
+        let workout = hyrox()
+        #expect(workout.isMultiPart)
+        #expect(workout.parts.count == 3)
+        #expect(workout.parts[1].isRest)
+        #expect(!workout.parts[0].isRest)
+    }
+
+    @Test func singlePartKeepsOnlyThatPart() {
+        let rest = hyrox().singlePart(at: 1)
+        #expect(rest.format == .intervals)
+        #expect(rest.steps[0].value == 180)
+        #expect(!rest.isMultiPart)
+        let second = hyrox().singlePart(at: 2)
+        #expect(second.capTime == 900)
+        #expect(second.steps[0].movement == "Row")
+        #expect(hyrox().singlePart(at: 0).steps[0].movement == "Bike")
+    }
+
+    @Test func recapHasOneSectionPerPart() {
+        let sections = hyrox().recapSections
+        #expect(sections.map(\.header) == ["AMRAP 15 MIN", "REPOS 3 MIN", "AMRAP 15 MIN"])
+        #expect(sections[1].lines.isEmpty)
+        #expect(sections[2].lines == ["10 cal Row"])
+    }
+
+    @Test func aSimpleWorkoutHasASingleSection() {
+        let simple = Workout(name: "F", format: .forTime, steps: [Step(type: .reps, movement: "Burpees", value: 5)])
+        #expect(simple.parts.count == 1)
+        #expect(simple.recapSections.count == 1)
+    }
+
+    @Test func oldWorkoutsWithoutPartsStillDecode() throws {
+        let data = try JSONEncoder().encode(Workout(name: "Old", format: .forTime, steps: [Step(type: .reps, movement: "Burpees", value: 5)]))
+        var object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        object.removeValue(forKey: "followingParts")
+        let stripped = try JSONSerialization.data(withJSONObject: object)
+        let decoded = try JSONDecoder().decode(Workout.self, from: stripped)
+        #expect(decoded.followingParts.isEmpty)
+    }
+
+    @Test func multiPartWorkoutRoundTrips() throws {
+        let workout = hyrox()
+        let decoded = try JSONDecoder().decode(Workout.self, from: JSONEncoder().encode(workout))
+        #expect(decoded == workout)
+    }
+
+    @Test func validationChecksEveryPart() {
+        var workout = hyrox()
+        workout.followingParts[1].capTime = nil // AMRAP sans durée
+        #expect(throws: DomainError.self) { try workout.validate() }
+        #expect(throws: Never.self) { try hyrox().validate() }
+    }
+}

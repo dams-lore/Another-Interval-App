@@ -1,0 +1,95 @@
+import Foundation
+import Observation
+import Domain
+
+/// Enchaîne les parties d'une séance composite (AMRAP → repos → AMRAP) avec les écrans de séance existants.
+/// Une seule `SessionRecord` est produite à la fin (ou à l'arrêt anticipé), avec la durée totale.
+@MainActor @Observable
+public final class MultiPartRunViewModel {
+    public let workout: Workout
+    public private(set) var partIndex = 0
+    public private(set) var current: RunViewModel
+    public private(set) var isFinished = false
+
+    private let clock: any AppClock
+    private let guidance: (any GuidanceOutput)?
+    private let onFinished: (@MainActor (SessionRecord) -> Void)?
+    private let countdown: TimeInterval
+    private var startedAt: Date?
+    private var totalElapsed: TimeInterval = 0
+    private var totalRounds = 0
+    private var reported = false
+    private var stopping = false
+
+    public init(
+        workout: Workout,
+        clock: any AppClock = SystemClock(),
+        countdown: TimeInterval = 10,
+        guidance: (any GuidanceOutput)? = nil,
+        onFinished: (@MainActor (SessionRecord) -> Void)? = nil
+    ) {
+        self.workout = workout
+        self.clock = clock
+        self.guidance = guidance
+        self.onFinished = onFinished
+        self.countdown = countdown
+        // Placeholder remplacé juste après (un `self` complet est nécessaire pour capturer le callback).
+        self.current = RunViewModel(workout: workout.singlePart(at: 0), clock: clock, countdown: countdown, guidance: guidance)
+        self.current = makeViewModel(at: 0, countdown: countdown)
+    }
+
+    public var partCount: Int { workout.parts.count }
+    public var isLastPart: Bool { partIndex >= partCount - 1 }
+
+    /// « PARTIE 2 / 3 » (vide pour une séance simple).
+    public var partLabel: String? {
+        partCount > 1 ? "PARTIE \(partIndex + 1) / \(partCount)" : nil
+    }
+
+    public func start() {
+        startedAt = clock.now()
+        current.start()
+    }
+
+    /// Arrêt demandé par l'athlète : on enregistre ce qui a été fait.
+    public func stopEarly() {
+        guard !isFinished else { return }
+        stopping = true
+        current.stop()
+        finish()
+    }
+
+    private func makeViewModel(at index: Int, countdown: TimeInterval) -> RunViewModel {
+        RunViewModel(
+            workout: workout.singlePart(at: index),
+            clock: clock,
+            countdown: countdown,
+            guidance: guidance,
+            onEnded: { [weak self] elapsed, rounds in self?.partEnded(elapsed: elapsed, rounds: rounds) }
+        )
+    }
+
+    private func partEnded(elapsed: TimeInterval, rounds: Int) {
+        guard !isFinished else { return }
+        totalElapsed += elapsed
+        // Seuls les tours des parties qui comptent des tours (pas le repos) s'additionnent.
+        if !workout.parts[partIndex].isRest { totalRounds += rounds }
+        if isLastPart || stopping {
+            finish()
+        } else {
+            partIndex += 1
+            // Le compte à rebours n'a lieu qu'avant la première partie : ensuite ça enchaîne.
+            let next = makeViewModel(at: partIndex, countdown: 0)
+            current = next
+            next.start()
+        }
+    }
+
+    private func finish() {
+        guard !isFinished else { return }
+        isFinished = true
+        guard !reported, let startedAt, totalElapsed >= 5 else { return }
+        reported = true
+        onFinished?(SessionRecord(workout: workout, startedAt: startedAt, duration: totalElapsed, roundsCompleted: totalRounds))
+    }
+}

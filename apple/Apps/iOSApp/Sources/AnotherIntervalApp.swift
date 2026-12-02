@@ -268,7 +268,7 @@ struct RootView: View {
 /// Garde le ViewModel de la séance en vie pendant toute la présentation.
 /// Les séances « Every X × N » (EMOM) ouvrent leur parcours dédié, les autres l'écran de séance classique.
 struct RunHost: View {
-    @State private var runModel: RunViewModel
+    @State private var runModel: MultiPartRunViewModel
     @State private var everyModel: EveryXViewModel
     private let isEveryX: Bool
     let onClose: () -> Void
@@ -282,9 +282,9 @@ struct RunHost: View {
         onSave: @escaping @MainActor (Workout) -> Void,
         onClose: @escaping () -> Void
     ) {
-        _runModel = State(initialValue: RunViewModel(workout: workout, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished))
+        _runModel = State(initialValue: MultiPartRunViewModel(workout: workout, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished))
         _everyModel = State(initialValue: EveryXViewModel(workout: workout, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished, onSave: onSave, heartRate: heartRate, erg: erg, wearable: wearable))
-        isEveryX = workout.format == .emom && !workout.steps.isEmpty
+        isEveryX = workout.format == .emom && !workout.steps.isEmpty && !workout.isMultiPart
         self.onClose = onClose
     }
 
@@ -292,7 +292,14 @@ struct RunHost: View {
         if isEveryX {
             EveryXView(model: everyModel, onClose: onClose)
         } else {
-            RunView(viewModel: runModel, onClose: onClose)
+            RunView(
+                viewModel: runModel.current,
+                partLabel: runModel.partLabel,
+                onStart: { runModel.start() },
+                onStop: { runModel.stopEarly() },
+                onClose: onClose
+            )
+            .id(runModel.partIndex)
         }
     }
 }

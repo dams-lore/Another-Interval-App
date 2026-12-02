@@ -249,7 +249,7 @@ struct HomeView: View {
                 HStack {
                     Text(workout.formatLabel).font(.system(size: 10, weight: .bold)).foregroundStyle(color)
                     Spacer()
-                    Text("\(workout.steps.count) blocs").font(.system(size: 10)).foregroundStyle(DS.Colors.textFaint)
+                    Text(workout.isMultiPart ? "\(workout.parts.count) parties" : "\(workout.steps.count) blocs").font(.system(size: 10)).foregroundStyle(DS.Colors.textFaint)
                 }
             }
             .padding(16)

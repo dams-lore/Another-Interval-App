@@ -197,4 +197,139 @@ import TestSupport
         try await repository.delete(id: record.id)
         #expect(try await repository.all().isEmpty)
     }
+
+    // Cas n°1 du corpus (docs/wod-corpus/01-hyrox-you-go-i-go) : 2 AMRAP 15' séparés par 3' de repos.
+    private static let hyroxJSON = #"""
+{
+  "name": "HYROX You Go, I Go",
+  "parts": [
+    {
+      "title": "AMRAP 15'",
+      "format": "amrap",
+      "cap_time": 900,
+      "rounds": null,
+      "interval_seconds": null,
+      "steps": [
+        {
+          "type": "reps",
+          "movement": "Bike",
+          "value": 10,
+          "unit": "cal",
+          "weight": null,
+          "notes": "H/F : 8/10"
+        },
+        {
+          "type": "reps",
+          "movement": "Jump Lunges",
+          "value": 20,
+          "unit": null,
+          "weight": null,
+          "notes": null
+        },
+        {
+          "type": "reps",
+          "movement": "Shuttle Run",
+          "value": 6,
+          "unit": null,
+          "weight": null,
+          "notes": null
+        },
+        {
+          "type": "distance",
+          "movement": "One Arm KB Farmer Carry",
+          "value": 10,
+          "unit": "m",
+          "weight": null,
+          "notes": null
+        }
+      ]
+    },
+    {
+      "title": "Repos",
+      "format": "intervals",
+      "cap_time": null,
+      "rounds": 1,
+      "interval_seconds": null,
+      "steps": [
+        {
+          "type": "time",
+          "movement": "Repos",
+          "value": 180,
+          "unit": "s",
+          "weight": null,
+          "notes": null
+        }
+      ]
+    },
+    {
+      "title": "AMRAP 15'",
+      "format": "amrap",
+      "cap_time": 900,
+      "rounds": null,
+      "interval_seconds": null,
+      "steps": [
+        {
+          "type": "reps",
+          "movement": "Row",
+          "value": 10,
+          "unit": "cal",
+          "weight": null,
+          "notes": null
+        },
+        {
+          "type": "reps",
+          "movement": "Burpees Over Row",
+          "value": 8,
+          "unit": null,
+          "weight": null,
+          "notes": null
+        },
+        {
+          "type": "reps",
+          "movement": "KB Sumo Deadlift High Pull",
+          "value": 10,
+          "unit": null,
+          "weight": null,
+          "notes": null
+        },
+        {
+          "type": "reps",
+          "movement": "Wall Ball",
+          "value": 10,
+          "unit": null,
+          "weight": null,
+          "notes": null
+        }
+      ]
+    }
+  ]
+}
+"""#
+
+    @Test func mapsTheHyroxYouGoIGoBoardIntoThreeParts() throws {
+        let dto = try JSONDecoder().decode(WorkoutImportDTO.self, from: Data(Self.hyroxJSON.utf8))
+        let workout = try map(dto)
+        #expect(workout.name == "HYROX You Go, I Go")
+        #expect(workout.parts.count == 3)
+        #expect(workout.parts.map(\.format) == [.amrap, .intervals, .amrap])
+        #expect(workout.capTime == 900)
+        #expect(workout.steps.count == 4)
+        #expect(workout.followingParts[0].isRest)
+        #expect(workout.followingParts[0].steps[0].value == 180)
+        #expect(workout.followingParts[1].capTime == 900)
+        #expect(workout.followingParts[1].steps.map(\.movement) == ["Row", "Burpees Over Row", "KB Sumo Deadlift High Pull", "Wall Ball"])
+        try workout.validate()
+    }
+
+    @Test func aFlatResponseStillMapsToASinglePartWorkout() throws {
+        let dto = WorkoutImportDTO(name: "Cindy", format: "amrap", capTime: 1200, steps: [.init(type: "reps", movement: "Pull-ups", value: 5)])
+        let workout = try map(dto)
+        #expect(!workout.isMultiPart)
+        #expect(workout.parts.count == 1)
+    }
+
+    @Test func rejectsAnUnknownPartFormat() {
+        let dto = WorkoutImportDTO(format: "amrap", steps: [], parts: [.init(format: "chipper", steps: [.init(type: "reps", movement: "Burpees", value: 5)])])
+        #expect(throws: DomainError.self) { try map(dto) }
+    }
 }

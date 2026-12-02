@@ -133,7 +133,7 @@ struct ActivitiesView: View {
 
     /// « 6 blocs · 8 rounds · 3 sessions » (Figma).
     static func meta(for workout: Workout, sessionCount: Int) -> String {
-        var parts = ["\(workout.steps.count) blocs"]
+        var parts = [workout.isMultiPart ? "\(workout.parts.count) parties" : "\(workout.steps.count) blocs"]
         switch workout.format {
         case .emom, .intervals:
             if let rounds = workout.rounds { parts.append("\(rounds) rounds") }

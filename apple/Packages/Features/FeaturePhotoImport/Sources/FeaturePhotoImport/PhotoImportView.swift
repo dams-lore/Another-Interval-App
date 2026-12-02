@@ -155,7 +155,9 @@ public struct PhotoImportView: View {
             Text("Touche le titre pour le modifier")
                 .font(.system(size: 12)).foregroundStyle(DS.Colors.textTertiary)
             ScrollView {
-                RecapCard(header: workout.recapHeader, lines: workout.recapLines, footnote: workout.recapFootnote)
+                ForEach(Array(workout.recapSections.enumerated()), id: \.offset) { _, section in
+                    RecapCard(header: section.header, lines: section.lines, footnote: section.footnote)
+                }
             }
             Button { onStart(workout) } label: {
                 Text("Lancer la séance")

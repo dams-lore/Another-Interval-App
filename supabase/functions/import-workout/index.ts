@@ -22,52 +22,111 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+// Exemples de référence (corpus docs/wod-corpus/) : l'IA imite le découpage montré.
+const EXAMPLES = `Exemples de découpage:
+
+Exemple 1 — tableau « HYROX You go, I go » : « AMRAP 15' : 10 cal Bike (8/10), 20 Jump Lunges, 6 Shuttle Run, 10/10 m One Arm KB Farmer Carry » puis « REST 3' » puis « AMRAP 15' : 10 cal Row, 8 Burpees Over Row, 10 KB SDHP, 10 Wall Ball ».
+=> 3 parties : AMRAP (cap_time 900) / repos de 180 s / AMRAP (cap_time 900).
+{"name":"HYROX You Go, I Go","parts":[
+ {"title":"AMRAP 15'","format":"amrap","cap_time":900,"rounds":null,"interval_seconds":null,"steps":[
+  {"type":"reps","movement":"Bike","value":10,"unit":"cal","weight":null,"notes":"H/F : 8/10"},
+  {"type":"reps","movement":"Jump Lunges","value":20,"unit":null,"weight":null,"notes":null},
+  {"type":"reps","movement":"Shuttle Run","value":6,"unit":null,"weight":null,"notes":null},
+  {"type":"distance","movement":"One Arm KB Farmer Carry","value":10,"unit":"m","weight":null,"notes":null}]},
+ {"title":"Repos","format":"intervals","cap_time":null,"rounds":1,"interval_seconds":null,"steps":[
+  {"type":"time","movement":"Repos","value":180,"unit":"s","weight":null,"notes":null}]},
+ {"title":"AMRAP 15'","format":"amrap","cap_time":900,"rounds":null,"interval_seconds":null,"steps":[
+  {"type":"reps","movement":"Row","value":10,"unit":"cal","weight":null,"notes":null},
+  {"type":"reps","movement":"Burpees Over Row","value":8,"unit":null,"weight":null,"notes":null},
+  {"type":"reps","movement":"KB Sumo Deadlift High Pull","value":10,"unit":null,"weight":null,"notes":null},
+  {"type":"reps","movement":"Wall Ball","value":10,"unit":null,"weight":null,"notes":null}]}]}
+
+Exemple 2 — « Every 5:00 x 6 sets : 20 cal Row + 15 Burpees » (une seule partie).
+{"name":"Every 5:00","parts":[{"title":null,"format":"emom","cap_time":null,"rounds":6,"interval_seconds":300,"steps":[
+  {"type":"reps","movement":"Row","value":20,"unit":"cal","weight":null,"notes":null},
+  {"type":"reps","movement":"Burpees","value":15,"unit":null,"weight":null,"notes":null}]}]}`;
+
 function prompt(today: string): string {
   return `Analyse cette image d'un workout fitness et extrais les informations. Réponds UNIQUEMENT avec un objet JSON valide, sans texte ni backticks, avec cette structure exacte:
 {
   "name": "nom du workout (si visible dans l'image, sinon 'WOD ${today}')",
-  "format": "for_time" | "amrap" | "intervals" | "emom",
-  "cap_time": <secondes totales si AMRAP ou time cap, sinon null>,
-  "rounds": <nombre de rounds / sets / intervalles si intervals ou emom, sinon null>,
-  "interval_seconds": <durée en secondes de chaque intervalle si emom, sinon null>,
-  "steps": [
+  "parts": [
     {
-      "type": "reps" | "distance" | "time",
-      "movement": "nom du mouvement",
-      "value": <nombre>,
-      "unit": "km" | "m" | "mi" | "s" | "min" | "cal" | null,
-      "weight": <kg si précisé, sinon null>,
-      "notes": "infos supplémentaires si utile, sinon null"
+      "title": "titre court de la partie (ex: \"AMRAP 15'\", \"Repos\") ou null",
+      "format": "for_time" | "amrap" | "intervals" | "emom",
+      "cap_time": <secondes totales si AMRAP ou time cap, sinon null>,
+      "rounds": <nombre de rounds / sets / intervalles si intervals ou emom, sinon null>,
+      "interval_seconds": <durée en secondes de chaque intervalle si emom, sinon null>,
+      "steps": [
+        {
+          "type": "reps" | "distance" | "time",
+          "movement": "nom du mouvement",
+          "value": <nombre>,
+          "unit": "km" | "m" | "mi" | "s" | "min" | "cal" | null,
+          "weight": <kg si précisé, sinon null>,
+          "notes": "infos supplémentaires si utile, sinon null"
+        }
+      ]
     }
   ]
 }
-Règles:
-- format "for_time" si c'est une séquence à finir le plus vite possible
-- format "amrap" si il y a un time cap et l'objectif est max rounds
-- format "emom" pour « Every X:XX x N », « EMOM », « E2MOM », « every X minutes » : rounds = N, interval_seconds = durée de X en secondes (ex: « Every 5:00 x 6 sets » => rounds 6, interval_seconds 300). Les steps sont TOUT ce qu'il faut faire pendant UN intervalle, dans l'ordre
-- format "intervals" si il y a des répétitions de work/rest/rounds
+Règles de découpage en parties (le plus important):
+- Une séance = une liste de PARTIES exécutées dans l'ordre. Une séance simple n'a qu'UNE partie.
+- Dès que le tableau contient plusieurs blocs distincts (deux AMRAP, un AMRAP puis un For Time, « Partie A / Partie B », deux colonnes de séances), crée une partie par bloc, dans l'ordre de lecture (gauche puis droite, haut puis bas). Ne les fusionne JAMAIS dans une seule liste.
+- Un repos écrit entre deux blocs (« REST 3' », « Rest 2:00 ») est une partie à part : format "intervals", rounds 1, un seul step type "time", movement "Repos", value en secondes, unit "s".
+- Chaque partie garde son propre format et son propre cap_time (un « AMRAP 15' » = cap_time 900 pour CETTE partie).
+Règles par format:
+- "for_time" : séquence à finir le plus vite possible
+- "amrap" : time cap avec objectif max de rounds / passages (« max de passages aux exercices et reps indiqués »)
+- "emom" pour « Every X:XX x N », « EMOM », « E2MOM », « every X minutes » : rounds = N, interval_seconds = durée de X en secondes (ex: « Every 5:00 x 6 sets » => rounds 6, interval_seconds 300). Les steps sont TOUT ce qu'il faut faire pendant UN intervalle, dans l'ordre
+- "intervals" : répétitions de work/rest/rounds
+Règles des steps:
 - Pour les reps: type="reps", pas d'unit
 - Pour les calories (rameur, ski, bike): type="reps", unit="cal"
 - Pour les distances: type="distance", unit="km" ou "m" ou "mi"
 - Pour les temps: type="time", unit="s" ou "min"
-- Si deux valeurs hommes/femmes sont données (ex: 20/16), prends la première pour value et indique « H/F : 20/16 » dans notes
+- Si deux valeurs hommes/femmes sont données (ex: 20/16 ou 8/10), prends la première pour value et indique « H/F : 20/16 » dans notes
 - Si plusieurs niveaux sont proposés (RX, Scaled...), prends uniquement le niveau RX (ou le premier)
+- « You go, I go » (relais à deux) : garde-le dans le nom de la séance
 - Ignore les emojis, les titres décoratifs et le texte de présentation
 - Si un cap time est indiqué (ex: "12 min AMRAP"), cap_time = 720
-- Ne mets jamais de commentaires dans le JSON`;
+- Ne mets jamais de commentaires dans le JSON
+
+${EXAMPLES}`;
 }
 
 // deno-lint-ignore no-explicit-any
-function validate(dto: any): string | null {
-  if (!dto || typeof dto !== "object") return "réponse vide";
-  if (!FORMATS.includes(dto.format)) return "format inconnu";
-  if (!Array.isArray(dto.steps) || dto.steps.length === 0) return "aucune étape";
-  for (const step of dto.steps) {
+function validatePart(part: any): string | null {
+  if (!part || typeof part !== "object") return "partie vide";
+  if (!FORMATS.includes(part.format)) return "format inconnu";
+  if (!Array.isArray(part.steps) || part.steps.length === 0) return "aucune étape";
+  for (const step of part.steps) {
     if (!STEP_TYPES.includes(step?.type)) return "type d'étape inconnu";
     if (typeof step.movement !== "string" || step.movement.trim() === "") return "mouvement manquant";
     if (typeof step.value !== "number" || !(step.value > 0)) return "valeur invalide";
   }
   return null;
+}
+
+// Accepte la réponse en parties (nouveau) ou « à plat » (ancien). Remplit les champs à plat avec la
+// première partie : un client qui ne connaît pas encore `parts` reste fonctionnel.
+// deno-lint-ignore no-explicit-any
+function validate(dto: any): string | null {
+  if (!dto || typeof dto !== "object") return "réponse vide";
+  if (Array.isArray(dto.parts) && dto.parts.length > 0) {
+    for (const part of dto.parts) {
+      const problem = validatePart(part);
+      if (problem) return problem;
+    }
+    const first = dto.parts[0];
+    dto.format = first.format;
+    dto.cap_time = first.cap_time ?? null;
+    dto.rounds = first.rounds ?? null;
+    dto.interval_seconds = first.interval_seconds ?? null;
+    dto.steps = first.steps;
+    return null;
+  }
+  return validatePart(dto);
 }
 
 Deno.serve(async (req: Request) => {

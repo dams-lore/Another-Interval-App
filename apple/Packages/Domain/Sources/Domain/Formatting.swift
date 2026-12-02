@@ -75,6 +75,32 @@ public extension Workout {
     /// Phrase de bas de fiche (uniquement pour « Every X »).
     var recapFootnote: String? { format == .emom ? everyXExplanation : nil }
 
+    /// Une carte de récap par partie : « AMRAP 15 MIN », « REPOS 3 MIN », « AMRAP 15 MIN ».
+    var recapSections: [RecapSection] {
+        parts.indices.map { index in
+            let part = parts[index]
+            let single = singlePart(at: index)
+            if part.isRest {
+                let seconds = part.steps[0].value
+                let label = seconds.truncatingRemainder(dividingBy: 60) == 0 ? "\(Int(seconds / 60)) MIN" : TimeFormat.short(seconds)
+                return RecapSection(header: "REPOS \(label)", lines: [], footnote: nil)
+            }
+            return RecapSection(header: single.recapHeader, lines: single.recapLines, footnote: single.recapFootnote)
+        }
+    }
+
     /// Une ligne par étape, sans les remarques (affichées à part).
     var recapLines: [String] { steps.map { StepFormat.line(for: $0, includeNotes: false) } }
+}
+
+public struct RecapSection: Sendable, Equatable {
+    public var header: String
+    public var lines: [String]
+    public var footnote: String?
+
+    public init(header: String, lines: [String], footnote: String?) {
+        self.header = header
+        self.lines = lines
+        self.footnote = footnote
+    }
 }
