@@ -126,8 +126,9 @@ public struct PhotoImportView: View {
 
     /// Deux façons d'ajouter la séance : photographier le tableau (si l'appareil photo est disponible) ou choisir une photo existante.
     private func photoSources(retry: Bool) -> some View {
-        VStack(spacing: 12) {
-            if CameraSupport.isAvailable {
+        let hasCamera = CameraSupport.isAvailable
+        return VStack(spacing: 12) {
+            if hasCamera {
                 Button { showCamera = true } label: {
                     Label(retry ? "Reprendre une photo" : "Prendre une photo", systemImage: "camera.fill")
                         .font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
@@ -138,10 +139,10 @@ public struct PhotoImportView: View {
             PhotosPicker(selection: $pickerItem, matching: .images) {
                 Label(retry ? "Choisir une autre photo" : "Choisir dans la photothèque", systemImage: "photo.on.rectangle")
                     .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(CameraSupport.isAvailable ? DS.Colors.textPrimary : .white)
+                    .foregroundStyle(hasCamera ? DS.Colors.textPrimary : .white)
                     .frame(maxWidth: .infinity).frame(height: 56)
                     .background(
-                        CameraSupport.isAvailable ? DS.Colors.glass : DS.Colors.accentGreen,
+                        hasCamera ? DS.Colors.glass : DS.Colors.accentGreen,
                         in: RoundedRectangle(cornerRadius: DS.Radius.medium)
                     )
             }
