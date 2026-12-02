@@ -60,6 +60,18 @@ public struct WorkoutImportDTO: Codable, Sendable, Equatable {
         case intervalSeconds = "interval_seconds"
     }
 
+    /// Tolérant : une réponse « en parties » n'a pas de `format` / `steps` à plat.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decodeIfPresent(String.self, forKey: .name)
+        format = try c.decodeIfPresent(String.self, forKey: .format) ?? ""
+        capTime = try c.decodeIfPresent(Double.self, forKey: .capTime)
+        rounds = try c.decodeIfPresent(Double.self, forKey: .rounds)
+        intervalSeconds = try c.decodeIfPresent(Double.self, forKey: .intervalSeconds)
+        steps = try c.decodeIfPresent([StepDTO].self, forKey: .steps) ?? []
+        parts = try c.decodeIfPresent([PartDTO].self, forKey: .parts)
+    }
+
     public init(name: String? = nil, format: String, capTime: Double? = nil, rounds: Double? = nil, intervalSeconds: Double? = nil, steps: [StepDTO], parts: [PartDTO]? = nil) {
         self.parts = parts
         self.name = name
