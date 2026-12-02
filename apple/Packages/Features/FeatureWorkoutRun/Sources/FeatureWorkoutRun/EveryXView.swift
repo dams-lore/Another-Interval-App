@@ -203,6 +203,7 @@ struct EveryXSetupView: View {
                     help: "1. Sur le moniteur PM5 : Menu → Connexion → Recherche… (ferme ErgData). 2. Ton moniteur apparaît ici : touche-le. Le Bluetooth ne marche pas dans le simulateur.",
                     source: source,
                     connectedDetail: { source.reading?.calories.map { "\($0) cal" } },
+                    extraAction: source.canReset ? (title: "Remettre le rameur à zéro", action: { source.resetMachine() }) : nil,
                     onClose: { showErgPicker = false }
                 )
             }
@@ -285,6 +286,7 @@ struct EveryXRunView: View {
                     help: "Sur le moniteur PM5 de la machine : Menu → Connexion → Recherche…, puis touche-le ici. Une seule machine à la fois ; les autres étapes restent au tap.",
                     source: source,
                     connectedDetail: { source.reading?.calories.map { "\($0) cal" } },
+                    extraAction: source.canReset ? (title: "Remettre le rameur à zéro", action: { source.resetMachine() }) : nil,
                     onClose: { showErgPicker = false }
                 )
             }
@@ -345,18 +347,24 @@ struct EveryXRunView: View {
         VStack(spacing: 10) {
             Text("SET \(model.setNumber) / \(model.setCount) · ÉTAPE \(model.stepNumber) / \(max(1, model.steps.count))")
                 .font(.system(size: 20, weight: .heavy)).tracking(2).foregroundStyle(ink.opacity(0.55))
+            // Ce qu'il faut faire (« 15 Burpees Over Row », « 12 cal Row ») : en très gros, lisible à bout de bras.
             Text(model.currentStepTitle)
-                .font(.system(size: 38, weight: .heavy)).foregroundStyle(ink)
-                .multilineTextAlignment(.center).minimumScaleFactor(0.6)
+                .font(.system(size: 52, weight: .heavy)).foregroundStyle(ink)
+                .multilineTextAlignment(.center).minimumScaleFactor(0.5).lineLimit(2)
             bigTimer(model.windowRemainingText, ink: ink)
             Text("Set en cours \(model.setElapsedText)")
                 .font(.system(size: 24, weight: .bold)).foregroundStyle(ink.opacity(0.55))
             if !model.liveMetrics.isEmpty {
-                HStack(spacing: 18) {
+                // Données du rameur : valeur en gros, libellé dessous.
+                HStack(alignment: .top, spacing: 22) {
                     ForEach(model.liveMetrics) { item in
-                        Text(item.value)
-                            .font(.system(size: 26, weight: .heavy).monospacedDigit()).foregroundStyle(ink)
-                            .lineLimit(1).minimumScaleFactor(0.6)
+                        VStack(spacing: 2) {
+                            Text(item.value)
+                                .font(.system(size: 44, weight: .heavy).monospacedDigit()).foregroundStyle(ink)
+                                .lineLimit(1).minimumScaleFactor(0.5)
+                            Text(item.metric.title.uppercased())
+                                .font(.system(size: 13, weight: .heavy)).tracking(2).foregroundStyle(ink.opacity(0.55))
+                        }
                     }
                 }
             }
@@ -517,9 +525,15 @@ public struct EveryXSummaryView: View {
                         statCard(summary.worstTime, "Pire set")
                         statCard(summary.spread, "Écart")
                     }
+                    HStack(spacing: 10) {
+                        statCard(summary.totalWorkTime > 0 ? summary.totalWorkTime : nil, "Temps total de travail")
+                    }
                     if hrSamples.count >= 2 {
                         HeartRateCard(samples: hrSamples, interval: workout.effectiveInterval, selectedSet: selectedSet)
+                    } else {
+                        HeartRateEmptyCard()
                     }
+                    movementTotalsCard(summary)
                     setBySet(summary)
                     // « Copier le résultat » : une action en texte simple, entre le détail des sets et Redo.
                     ShareLink(item: shareText) {
@@ -565,6 +579,36 @@ public struct EveryXSummaryView: View {
     private func color(for movement: String) -> Color {
         let index = movementNames.firstIndex(of: movement) ?? 0
         return DS.Colors.stepPalette[index % DS.Colors.stepPalette.count]
+    }
+
+    /// Sous-totaux par mouvement : rameur (temps, calories, distance, allure moyenne), burpees (reps, temps passé)…
+    @ViewBuilder
+    private func movementTotalsCard(_ summary: EveryXSummary) -> some View {
+        let totals = summary.movementTotals(for: workout)
+        if !totals.isEmpty {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("PAR MOUVEMENT")
+                    .font(.system(size: 14, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textSecondary)
+                ForEach(totals) { total in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) {
+                            RoundedRectangle(cornerRadius: 4).fill(color(for: total.movement)).frame(width: 16, height: 16)
+                            Text(total.movement)
+                                .font(.system(size: 17, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                            Spacer()
+                            Text("× \(total.occurrences)")
+                                .font(.system(size: 15, weight: .semibold)).foregroundStyle(DS.Colors.textSecondary)
+                        }
+                        Text(MovementTotalText.parts(for: total).joined(separator: " · "))
+                            .font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.Colors.textPrimary)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
+            .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: 28))
+            .overlay(RoundedRectangle(cornerRadius: 28).stroke(DS.Colors.glassBorder, lineWidth: 1))
+        }
     }
 
     private func setBySet(_ summary: EveryXSummary) -> some View {

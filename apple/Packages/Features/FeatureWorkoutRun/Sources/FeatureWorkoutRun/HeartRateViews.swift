@@ -10,6 +10,8 @@ struct DevicePickerView: View {
     let source: any BluetoothSource
     /// Complément affiché quand l'appareil est connecté (ex. la FC reçue).
     let connectedDetail: () -> String?
+    /// Action supplémentaire quand l'appareil est connecté (ex. « Remettre le rameur à zéro »).
+    var extraAction: (title: String, action: () -> Void)?
     let onClose: () -> Void
 
     var body: some View {
@@ -40,6 +42,10 @@ struct DevicePickerView: View {
                             }
                         }
                     }
+                }
+                if case .connected = source.state, let extraAction {
+                    Button(extraAction.title, action: extraAction.action)
+                        .font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.Colors.accentPurple)
                 }
                 if case .connected = source.state {
                     Button("Déconnecter") { source.disconnect() }
@@ -91,6 +97,24 @@ struct DeviceRow: View {
     private var summary: String {
         if case .connected(let name) = source.state { return detail.map { "\(name) · \($0)" } ?? name }
         return "Connecter"
+    }
+}
+
+/// Emplacement de la FC quand aucun capteur n'était connecté : la place reste réservée.
+struct HeartRateEmptyCard: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("FRÉQUENCE CARDIAQUE")
+                .font(.system(size: 14, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textSecondary)
+            Text("moy. — · max —")
+                .font(.system(size: 22, weight: .heavy)).foregroundStyle(DS.Colors.textPrimary.opacity(0.35))
+            Text("Pas de capteur connecté pendant cette séance. Connecte une ceinture ou ta montre avant le départ pour voir ta courbe.")
+                .font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(18)
+        .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: 28))
+        .overlay(RoundedRectangle(cornerRadius: 28).stroke(DS.Colors.glassBorder, lineWidth: 1))
     }
 }
 

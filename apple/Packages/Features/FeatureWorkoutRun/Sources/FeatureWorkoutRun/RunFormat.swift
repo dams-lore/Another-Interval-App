@@ -30,6 +30,10 @@ public enum ResultText {
     public static func share(workout: Workout, summary: EveryXSummary) -> String {
         var lines = ["\(workout.name) — \(summary.completedCount)/\(summary.totalSets) sets"]
         if let average = summary.averageTime { lines.append("Moyenne \(RunFormat.short(average))") }
+        if summary.totalWorkTime > 0 { lines.append("Temps de travail \(RunFormat.short(summary.totalWorkTime))") }
+        for total in summary.movementTotals(for: workout) {
+            lines.append("\(total.movement) : " + MovementTotalText.parts(for: total).joined(separator: " · "))
+        }
         for result in summary.results {
             let time = result.completionTime.map { RunFormat.short($0) } ?? "non fini"
             let splits = result.splits.map { "\($0.movement.lowercased()) \(RunFormat.short($0.duration))" + StepMetricsText.suffix(for: $0) }.joined(separator: " · ")
@@ -55,5 +59,19 @@ public enum StepMetricsText {
     public static func suffix(for split: StepSplit) -> String {
         let parts = parts(for: split)
         return parts.isEmpty ? "" : " (" + parts.joined(separator: ", ") + ")"
+    }
+}
+
+
+/// Sous-total d'un mouvement en texte court : « 2:15 · 72 cal · 740 m · 1:31/500m moy. · 531 W moy. » ou « 2:03 · 90 reps ».
+public enum MovementTotalText {
+    public static func parts(for total: MovementTotal) -> [String] {
+        var parts = [RunFormat.short(total.duration)]
+        if let reps = total.reps { parts.append("\(reps) reps") }
+        if let calories = total.calories { parts.append("\(calories) cal") }
+        if let distance = total.distanceMeters { parts.append("\(Int(distance.rounded())) m") }
+        if let pace = total.avgPaceSecondsPer500m { parts.append("\(TimeFormat.short(pace))/500m moy.") }
+        if let watts = total.avgWatts { parts.append("\(watts) W moy.") }
+        return parts
     }
 }

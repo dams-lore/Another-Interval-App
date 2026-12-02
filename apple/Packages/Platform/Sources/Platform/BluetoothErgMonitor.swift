@@ -11,14 +11,20 @@ public final class BluetoothErgMonitor: NSObject, ErgSource {
     public private(set) var state: BluetoothConnectionState = .idle
     public private(set) var devices: [BluetoothDevice] = []
     public private(set) var reading: ErgReading?
+    /// Vrai quand le service de contrôle du PM5 a été trouvé (remise à zéro possible).
+    public private(set) var canReset = false
 
     @ObservationIgnored private var central: CBCentralManager?
     @ObservationIgnored private var peripherals: [UUID: CBPeripheral] = [:]
     @ObservationIgnored private var active: CBPeripheral?
     @ObservationIgnored private var wantsScan = false
     @ObservationIgnored private var keepConnected = false
+    @ObservationIgnored private var controlCharacteristic: CBCharacteristic?
 
     private static let rowingService = CBUUID(string: "CE060030-43E5-11E4-916C-0800200C9A66")
+    /// Service de contrôle CSAFE : le téléphone écrit ses commandes dans la caractéristique « Receive » (0x0021).
+    private static let controlService = CBUUID(string: "CE060020-43E5-11E4-916C-0800200C9A66")
+    private static let controlReceive = CBUUID(string: "CE060021-43E5-11E4-916C-0800200C9A66")
     private static let generalStatus = CBUUID(string: "CE060031-43E5-11E4-916C-0800200C9A66")
     private static let additionalStatus1 = CBUUID(string: "CE060032-43E5-11E4-916C-0800200C9A66")
     private static let additionalStatus2 = CBUUID(string: "CE060033-43E5-11E4-916C-0800200C9A66")
@@ -50,8 +56,16 @@ public final class BluetoothErgMonitor: NSObject, ErgSource {
         central?.connect(peripheral)
     }
 
+    /// Envoie « reset » au moniteur (⚠️ à valider sur un vrai PM5).
+    public func resetMachine() {
+        guard let active, let controlCharacteristic else { return }
+        active.writeValue(CSAFE.resetFrame, for: controlCharacteristic, type: .withResponse)
+    }
+
     public func disconnect() {
         keepConnected = false
+        controlCharacteristic = nil
+        canReset = false
         if let active { central?.cancelPeripheralConnection(active) }
         active = nil
         reading = nil
@@ -101,7 +115,7 @@ extension BluetoothErgMonitor: @preconcurrency CBCentralManagerDelegate, @precon
     public func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         peripheral.delegate = self
         state = .connected(peripheral.name ?? "PM5")
-        peripheral.discoverServices([Self.rowingService])
+        peripheral.discoverServices([Self.rowingService, Self.controlService])
     }
 
     public func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
@@ -111,6 +125,8 @@ extension BluetoothErgMonitor: @preconcurrency CBCentralManagerDelegate, @precon
 
     public func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         reading = nil
+        controlCharacteristic = nil
+        canReset = false
         if keepConnected {
             state = .connecting
             central.connect(peripheral)
@@ -120,14 +136,23 @@ extension BluetoothErgMonitor: @preconcurrency CBCentralManagerDelegate, @precon
     }
 
     public func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
-        for service in peripheral.services ?? [] where service.uuid == Self.rowingService {
-            peripheral.discoverCharacteristics([Self.generalStatus, Self.additionalStatus1, Self.additionalStatus2, Self.additionalStrokeData], for: service)
+        for service in peripheral.services ?? [] {
+            if service.uuid == Self.rowingService {
+                peripheral.discoverCharacteristics([Self.generalStatus, Self.additionalStatus1, Self.additionalStatus2, Self.additionalStrokeData], for: service)
+            } else if service.uuid == Self.controlService {
+                peripheral.discoverCharacteristics([Self.controlReceive], for: service)
+            }
         }
     }
 
     public func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
         for characteristic in service.characteristics ?? [] {
-            peripheral.setNotifyValue(true, for: characteristic)
+            if characteristic.uuid == Self.controlReceive {
+                controlCharacteristic = characteristic
+                canReset = true
+            } else {
+                peripheral.setNotifyValue(true, for: characteristic)
+            }
         }
     }
 

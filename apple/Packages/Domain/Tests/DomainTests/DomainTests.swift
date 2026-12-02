@@ -462,3 +462,81 @@ import Domain
         #expect(WatchAction(message: [:]) == nil)
     }
 }
+
+
+@Suite struct MovementTotalsTests {
+    private let workout = Workout(
+        name: "DARK ZONE", format: .emom,
+        steps: [
+            Step(type: .reps, movement: "Row - Sprint", value: 12, unit: "cal"),
+            Step(type: .reps, movement: "Burpees Over Row", value: 15),
+        ],
+        rounds: 2, intervalSeconds: 180
+    )
+
+    private func summary(_ results: [SetResult]) -> EveryXSummary { EveryXSummary(results: results, totalSets: 2) }
+
+    private func rowSplit(_ duration: TimeInterval, calories: Int?, distance: Double?, watts: Int?, pace: Double?) -> StepSplit {
+        StepSplit(stepIndex: 0, movement: "Row - Sprint", duration: duration,
+                  metrics: StepMetrics(calories: calories, distanceMeters: distance, avgWatts: watts, avgPaceSecondsPer500m: pace, avgCaloriesPerHour: nil))
+    }
+
+    @Test func totalWorkTimeAddsEverySplit() {
+        let result = SetResult(setIndex: 0, splits: [
+            StepSplit(stepIndex: 0, movement: "Row - Sprint", duration: 22),
+            StepSplit(stepIndex: 1, movement: "Burpees Over Row", duration: 20),
+        ], completionTime: 42, interval: 180)
+        let second = SetResult(setIndex: 1, splits: [StepSplit(stepIndex: 0, movement: "Row - Sprint", duration: 30)], completionTime: nil, interval: 180)
+        #expect(summary([result, second]).totalWorkTime == 72)
+    }
+
+    @Test func burpeesAreCountedInRepsAndTime() {
+        let sets = (0..<2).map {
+            SetResult(setIndex: $0, splits: [StepSplit(stepIndex: 1, movement: "Burpees Over Row", duration: 20)], completionTime: 40, interval: 180)
+        }
+        let totals = summary(sets).movementTotals(for: workout)
+        #expect(totals.count == 1)
+        #expect(totals[0].reps == 30)
+        #expect(totals[0].duration == 40)
+        #expect(totals[0].occurrences == 2)
+        #expect(totals[0].machine == nil)
+        #expect(totals[0].calories == nil)
+    }
+
+    @Test func rowerSubtotalUsesMeasuresWithWeightedPace() {
+        let first = SetResult(setIndex: 0, splits: [rowSplit(20, calories: 12, distance: 100, watts: 400, pace: 100)], completionTime: 20, interval: 180)
+        let second = SetResult(setIndex: 1, splits: [rowSplit(40, calories: 13, distance: 300, watts: 500, pace: 120)], completionTime: 40, interval: 180)
+        let row = summary([first, second]).movementTotals(for: workout)[0]
+        #expect(row.machine == .row)
+        #expect(row.calories == 25)
+        #expect(row.distanceMeters == 400)
+        #expect(row.reps == nil)
+        // (100×100 + 120×300) / 400 = 115 ; (400×20 + 500×40) / 60 ≈ 467
+        #expect(row.avgPaceSecondsPer500m == 115)
+        #expect(row.avgWatts == 467)
+    }
+
+    @Test func caloriesFallBackToTheStepTargetWithoutErg() {
+        let set = SetResult(setIndex: 0, splits: [StepSplit(stepIndex: 0, movement: "Row - Sprint", duration: 25)], completionTime: 25, interval: 180)
+        let row = summary([set]).movementTotals(for: workout)[0]
+        #expect(row.calories == 12)
+        #expect(row.avgPaceSecondsPer500m == nil)
+        #expect(row.avgWatts == nil)
+    }
+
+    @Test func emptySummaryHasNoTotals() {
+        #expect(summary([]).movementTotals(for: workout).isEmpty)
+        #expect(summary([]).totalWorkTime == 0)
+    }
+}
+
+
+@Suite struct CSAFETests {
+    @Test func resetFrameIsStartResetChecksumStop() {
+        #expect(CSAFE.resetFrame == Data([0xF1, 0x81, 0x81, 0xF2]))
+    }
+
+    @Test func frameChecksumIsTheXorOfTheContent() {
+        #expect(CSAFE.frame([0x01, 0x02]) == Data([0xF1, 0x01, 0x02, 0x03, 0xF2]))
+    }
+}

@@ -68,3 +68,84 @@ public struct EveryXSummary: Sendable, Equatable {
         return worst - best
     }
 }
+
+/// Sous-total d'un mouvement sur toute la séance (« row : 6 × … = 2:15, 72 cal, allure moyenne 1:31/500m »).
+public struct MovementTotal: Sendable, Equatable, Identifiable {
+    public let movement: String
+    /// Machine Concept2 désignée par le nom du mouvement (rameur, ski, vélo), sinon `nil`.
+    public let machine: ErgMachine?
+    /// Nombre d'étapes réalisées pour ce mouvement (tous sets confondus).
+    public let occurrences: Int
+    /// Temps passé sur ce mouvement.
+    public let duration: TimeInterval
+    /// Total de répétitions (étapes en reps, hors calories) ; `nil` si le mouvement n'est pas compté en reps.
+    public let reps: Int?
+    /// Calories mesurées par le rameur, ou à défaut l'objectif des étapes en calories.
+    public let calories: Int?
+    public let distanceMeters: Double?
+    /// Allure moyenne par 500 m (pondérée par la distance) et puissance moyenne (pondérée par le temps).
+    public let avgPaceSecondsPer500m: Double?
+    public let avgWatts: Int?
+
+    public var id: String { movement }
+}
+
+extension EveryXSummary {
+    /// Temps total passé à travailler (somme des étapes réalisées, repos exclu).
+    public var totalWorkTime: TimeInterval {
+        results.flatMap(\.splits).reduce(0) { $0 + $1.duration }
+    }
+
+    /// Sous-totaux par mouvement, dans l'ordre de la séance.
+    public func movementTotals(for workout: Workout) -> [MovementTotal] {
+        let splits = results.sorted { $0.setIndex < $1.setIndex }.flatMap(\.splits)
+        var order: [String] = []
+        for step in workout.steps where !order.contains(step.movement) { order.append(step.movement) }
+        for split in splits where !order.contains(split.movement) { order.append(split.movement) }
+
+        return order.compactMap { name in
+            let own = splits.filter { $0.movement == name }
+            guard !own.isEmpty else { return nil }
+
+            var reps = 0, hasReps = false
+            var targetCalories = 0, hasTargetCalories = false
+            for split in own {
+                guard workout.steps.indices.contains(split.stepIndex) else { continue }
+                let step = workout.steps[split.stepIndex]
+                guard step.movement == name else { continue }
+                if step.type == .reps, step.unit == "cal" {
+                    targetCalories += Int(step.value); hasTargetCalories = true
+                } else if step.type == .reps {
+                    reps += Int(step.value); hasReps = true
+                }
+            }
+
+            let measuredCalories = own.compactMap(\.calories)
+            let calories: Int? = !measuredCalories.isEmpty ? measuredCalories.reduce(0, +) : (hasTargetCalories ? targetCalories : nil)
+            let distances = own.compactMap(\.distanceMeters)
+
+            var paceWeight = 0.0, paceSum = 0.0
+            var wattWeight = 0.0, wattSum = 0.0
+            for split in own {
+                if let pace = split.avgPaceSecondsPer500m, let distance = split.distanceMeters, distance > 0 {
+                    paceSum += pace * distance; paceWeight += distance
+                }
+                if let watts = split.avgWatts, split.duration > 0 {
+                    wattSum += Double(watts) * split.duration; wattWeight += split.duration
+                }
+            }
+
+            return MovementTotal(
+                movement: name,
+                machine: ErgMachine.machine(forMovement: name),
+                occurrences: own.count,
+                duration: own.reduce(0) { $0 + $1.duration },
+                reps: hasReps ? reps : nil,
+                calories: calories,
+                distanceMeters: distances.isEmpty ? nil : distances.reduce(0, +),
+                avgPaceSecondsPer500m: paceWeight > 0 ? paceSum / paceWeight : nil,
+                avgWatts: wattWeight > 0 ? Int((wattSum / wattWeight).rounded()) : nil
+            )
+        }
+    }
+}

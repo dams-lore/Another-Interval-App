@@ -69,6 +69,24 @@ public struct ErgReading: Sendable, Equatable {
 @MainActor
 public protocol ErgSource: BluetoothSource {
     var reading: ErgReading? { get }
+    /// Vrai si le moniteur accepte la remise à zéro depuis l'app (service de contrôle CSAFE trouvé).
+    var canReset: Bool { get }
+    /// Remet le moniteur à zéro (compteurs de calories, de distance et de temps du PM5).
+    func resetMachine()
+}
+
+/// Trames CSAFE envoyées au moniteur PM5 (spécification « Concept2 PM CSAFE Communication Definition »).
+public enum CSAFE {
+    /// `CSAFE_RESET_CMD` : remet le moniteur dans son état initial.
+    public static let resetCommand: UInt8 = 0x81
+
+    /// Trame : début 0xF1, commandes, somme de contrôle (XOR des octets), fin 0xF2.
+    public static func frame(_ content: [UInt8]) -> Data {
+        let checksum = content.reduce(UInt8(0)) { $0 ^ $1 }
+        return Data([0xF1] + content + [checksum, 0xF2])
+    }
+
+    public static var resetFrame: Data { frame([resetCommand]) }
 }
 
 /// Données mesurées sur une étape (calories, distance, moyennes).

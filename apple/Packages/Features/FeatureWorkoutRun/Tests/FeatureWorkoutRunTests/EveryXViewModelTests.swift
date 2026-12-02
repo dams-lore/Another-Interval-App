@@ -265,6 +265,19 @@ import TestSupport
         #expect(reported.items.isEmpty)
     }
 
+    @Test func shareTextIncludesWorkTimeAndMovementTotals() {
+        let clock = TestClock()
+        let model = makeModel(clock)
+        model.start()
+        tap(model, clock, after: 20)
+        tap(model, clock, after: 15)
+        model.stop()
+        #expect(model.shareText.contains("Temps de travail"))
+        #expect(model.shareText.contains("Row : "))
+        #expect(model.shareText.contains("Burpees Over Row : "))
+        #expect(model.shareText.contains("15 reps"))
+    }
+
     @Test func shareTextMatchesTheSharedFormatter() {
         let clock = TestClock()
         let model = makeModel(clock)
