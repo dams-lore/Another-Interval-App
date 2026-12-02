@@ -11,6 +11,7 @@ public struct PhotoImportView: View {
     let onClose: () -> Void
 
     @State private var pickerItem: PhotosPickerItem?
+    @State private var showCamera = false
 
     public init(
         viewModel: PhotoImportViewModel,
@@ -41,6 +42,18 @@ public struct PhotoImportView: View {
             guard let item else { return }
             Task { await load(item) }
         }
+        #if canImport(UIKit)
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraPicker(
+                onCapture: { data in
+                    showCamera = false
+                    Task { await viewModel.importPhoto(data: ImageEncoding.jpegData(from: data)) }
+                },
+                onCancel: { showCamera = false }
+            )
+            .ignoresSafeArea()
+        }
+        #endif
         .task { await viewModel.prepare() }
         // Les séances « Every X » ont déjà leur écran complet avant le départ : on y va directement (une seule validation).
         .onChange(of: viewModel.status) { _, status in
@@ -55,9 +68,9 @@ public struct PhotoImportView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Importer une séance")
                     .font(.system(size: 32, weight: .heavy)).foregroundStyle(DS.Colors.textPrimary)
-                Text("Choisis la photo d'un tableau ou d'une feuille de séance : l'IA la transforme en séance prête à lancer.")
+                Text("Prends en photo le tableau ou la feuille de séance, ou choisis une photo de ta photothèque : l'IA la transforme en séance prête à lancer.")
                     .font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
-                picker(title: "Choisir une photo")
+                photoSources(retry: false)
             }
         case .checking:
             ProgressView().controlSize(.large).frame(maxWidth: .infinity).padding(.top, 60)
@@ -80,7 +93,7 @@ public struct PhotoImportView: View {
                     .font(.system(size: 28, weight: .heavy)).foregroundStyle(DS.Colors.textPrimary)
                 Text(message)
                     .font(.system(size: 15)).foregroundStyle(DS.Colors.accentError)
-                picker(title: "Essayer avec une autre photo")
+                photoSources(retry: true)
             }
         }
     }
@@ -111,12 +124,27 @@ public struct PhotoImportView: View {
         }
     }
 
-    private func picker(title: String) -> some View {
-        PhotosPicker(selection: $pickerItem, matching: .images) {
-            Text(title)
-                .font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
-                .frame(maxWidth: .infinity).frame(height: 56)
-                .background(DS.Colors.accentGreen, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
+    /// Deux façons d'ajouter la séance : photographier le tableau (si l'appareil photo est disponible) ou choisir une photo existante.
+    private func photoSources(retry: Bool) -> some View {
+        VStack(spacing: 12) {
+            if CameraSupport.isAvailable {
+                Button { showCamera = true } label: {
+                    Label(retry ? "Reprendre une photo" : "Prendre une photo", systemImage: "camera.fill")
+                        .font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity).frame(height: 56)
+                        .background(DS.Colors.accentGreen, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
+                }
+            }
+            PhotosPicker(selection: $pickerItem, matching: .images) {
+                Label(retry ? "Choisir une autre photo" : "Choisir dans la photothèque", systemImage: "photo.on.rectangle")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(CameraSupport.isAvailable ? DS.Colors.textPrimary : .white)
+                    .frame(maxWidth: .infinity).frame(height: 56)
+                    .background(
+                        CameraSupport.isAvailable ? DS.Colors.glass : DS.Colors.accentGreen,
+                        in: RoundedRectangle(cornerRadius: DS.Radius.medium)
+                    )
+            }
         }
     }
 

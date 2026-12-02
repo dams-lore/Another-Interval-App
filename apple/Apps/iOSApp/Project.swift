@@ -27,6 +27,7 @@ let project = Project(
             infoPlist: .extendingDefault(with: [
                 "CFBundleDisplayName": "Another Interval",
                 "UILaunchScreen": [:],
+                "NSCameraUsageDescription": "Another Interval utilise l'appareil photo pour photographier le tableau ou la feuille de ta séance et la transformer en séance prête à lancer.",
                 "NSBluetoothAlwaysUsageDescription": "Another Interval se connecte à ton capteur de fréquence cardiaque, à ta montre ou à ton rameur Concept2 pour afficher et enregistrer tes données pendant la séance.",
                 // Retour de Garmin Connect après le choix de la montre.
                 "CFBundleURLTypes": [["CFBundleURLSchemes": ["app.anotherinterval.ios"]]],
