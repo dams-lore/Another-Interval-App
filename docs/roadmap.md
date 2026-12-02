@@ -47,3 +47,6 @@ Ordre recommandé : B → D → C → bêta 1 (sans l'app Garmin) → E → bêt
 - Définition exacte du premium (voir tension dans `docs/product.md`).
 - Une seule famille de polices pour les chiffres (T-003).
 - Proxy pour la clé API avant toute distribution externe, même TestFlight (T-002).
+
+## Idées notées (à reprendre plus tard)
+- Skill **Taste Skill** (https://www.tasteskill.dev/docs, plugin Claude Code `Leonxlnx/taste-skill`) : design de sites web. Utile pour le site anotherinterval.app et la page de politique de confidentialité, pas pour l'app SwiftUI. Installation : `/plugin marketplace add Leonxlnx/taste-skill` puis `/plugin install taste-skill@taste-skill`. Décision de Dams : plus tard.
