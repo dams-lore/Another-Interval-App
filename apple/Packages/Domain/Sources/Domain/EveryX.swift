@@ -109,10 +109,12 @@ extension EveryXSummary {
 
             var reps = 0, hasReps = false
             var targetCalories = 0, hasTargetCalories = false
+            var measurable = false   // étape en calories, distance ou temps : « Burpees Over Row » n'est pas une étape de machine
             for split in own {
                 guard workout.steps.indices.contains(split.stepIndex) else { continue }
                 let step = workout.steps[split.stepIndex]
                 guard step.movement == name else { continue }
+                if step.unit == "cal" || step.type == .distance || step.type == .time { measurable = true }
                 if step.type == .reps, step.unit == "cal" {
                     targetCalories += Int(step.value); hasTargetCalories = true
                 } else if step.type == .reps {
@@ -137,7 +139,7 @@ extension EveryXSummary {
 
             return MovementTotal(
                 movement: name,
-                machine: ErgMachine.machine(forMovement: name),
+                machine: measurable ? ErgMachine.machine(forMovement: name) : nil,
                 occurrences: own.count,
                 duration: own.reduce(0) { $0 + $1.duration },
                 reps: hasReps ? reps : nil,
