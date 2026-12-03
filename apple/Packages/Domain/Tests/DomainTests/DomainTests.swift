@@ -711,3 +711,26 @@ import Domain
     }
 }
 
+@Suite struct RecordTimeTests {
+    @Test func parsesMinutesAndHours() {
+        #expect(RecordTime.parse("23:00") == 1380)
+        #expect(RecordTime.parse(" 1:25:00 ") == 5100)
+        #expect(RecordTime.parse("48:30") == 2910)
+    }
+
+    @Test func rejectsInvalidInput() {
+        #expect(RecordTime.parse("") == nil)
+        #expect(RecordTime.parse("23") == nil)
+        #expect(RecordTime.parse("23:75") == nil)
+        #expect(RecordTime.parse("1:75:00") == nil)
+        #expect(RecordTime.parse("ab:cd") == nil)
+        #expect(RecordTime.parse("0:00") == nil)
+    }
+
+    @Test func formatsBackToTheSameText() {
+        #expect(RecordTime.format(1380) == "23:00")
+        #expect(RecordTime.format(5100) == "1:25:00")
+        #expect(RecordTime.format(3599) == "59:59")
+    }
+}
+

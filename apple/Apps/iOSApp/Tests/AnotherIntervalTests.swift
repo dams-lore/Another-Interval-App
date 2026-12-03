@@ -107,6 +107,38 @@ import TestSupport
         #expect(second.hasBeenAsked)
     }
 
+    @Test func runnerRecordsStartEmptyAndSurviveRelaunch() {
+        let defaults = UserDefaults(suiteName: "tests-\(UUID().uuidString)")!
+        let first = ProfileStore(defaults: defaults)
+        #expect(first.runner == RunnerProfile())
+        #expect(first.runningRecordsSummary == "VMA · 5k · 10k · 15k")
+        first.setRunner(RunnerProfile(fiveKSeconds: 23 * 60, fifteenKSeconds: 85 * 60))
+        let second = ProfileStore(defaults: defaults)
+        #expect(second.runner.fiveKSeconds == 1380)
+        #expect(second.runner.fifteenKSeconds == 5100)
+        #expect(second.runningRecordsSummary.contains("5k 23:00"))
+        #expect(second.runningRecordsSummary.contains("15k 1:25:00"))
+        #expect(second.runningRecordsSummary.hasPrefix("VMA 14.2 km/h")) // estimée depuis le 5 km
+    }
+
+    @Test func recordFieldsBecomeARunnerProfile() {
+        let runner = RunningRecordsView.makeRunner(vma: "15,2", five: "23:00", ten: "", fifteen: "abc")
+        #expect(runner.vmaKmh == 15.2)
+        #expect(runner.vma == 15.2) // la saisie directe l'emporte
+        #expect(runner.fiveKSeconds == 1380)
+        #expect(runner.tenKSeconds == nil)
+        #expect(runner.fifteenKSeconds == nil) // saisie invalide : ignorée
+        #expect(RunningRecordsView.parseSpeed("0") == nil)
+    }
+
+    @Test func profileScreenTexts() {
+        #expect(ProfileView.initial(for: "damien") == "D")
+        #expect(ProfileView.initial(for: "  ") == "A")
+        #expect(ProfileView.totalTimeText(seconds: 4 * 3600 + 20 * 60) == "4h20")
+        #expect(ProfileView.totalTimeText(seconds: 45 * 60) == "45 min")
+        #expect(ProfileView.totalTimeText(seconds: 0) == "0 min")
+    }
+
     @Test func skippingTheQuestionIsRemembered() {
         let defaults = UserDefaults(suiteName: "tests-\(UUID().uuidString)")!
         let profile = ProfileStore(defaults: defaults)
