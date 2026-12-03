@@ -190,7 +190,7 @@ Deno.serve(async (req: Request) => {
       headers: { "Content-Type": "application/json", "x-api-key": anthropicKey, "anthropic-version": "2023-06-01" },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 2000,
+        max_tokens: 4000, // une séance en plusieurs parties produit un JSON plus long
         messages: [{
           role: "user",
           content: [
