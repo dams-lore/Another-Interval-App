@@ -21,6 +21,7 @@ public final class MultiPartRunViewModel {
     private var totalRounds = 0
     private var reported = false
     private var stopping = false
+    private let location: (any LocationSource)?
 
     public init(
         workout: Workout,
@@ -28,8 +29,10 @@ public final class MultiPartRunViewModel {
         countdown: TimeInterval = 10,
         profile: RunnerProfile? = nil,
         guidance: (any GuidanceOutput)? = nil,
+        location: (any LocationSource)? = nil,
         onFinished: (@MainActor (SessionRecord) -> Void)? = nil
     ) {
+        self.location = location
         self.profile = profile
         self.workout = workout
         self.clock = clock
@@ -69,6 +72,7 @@ public final class MultiPartRunViewModel {
             countdown: countdown,
             profile: profile,
             guidance: guidance,
+            location: location,
             onEnded: { [weak self] elapsed, rounds in self?.partEnded(elapsed: elapsed, rounds: rounds) }
         )
     }

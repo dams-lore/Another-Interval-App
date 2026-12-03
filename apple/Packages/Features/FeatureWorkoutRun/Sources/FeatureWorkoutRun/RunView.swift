@@ -184,6 +184,7 @@ public struct RunView: View {
                         .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(DS.Colors.textSecondary)
                 }
+                paceInfo(primary: DS.Colors.textPrimary, secondary: DS.Colors.textSecondary)
             }
             .padding(.horizontal, 28).padding(.top, 28)
 
@@ -272,6 +273,7 @@ public struct RunView: View {
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(Color.black.opacity(0.6))
                     }
+                    paceInfo(primary: Color.black, secondary: Color.black.opacity(0.6))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 28)
@@ -355,5 +357,27 @@ public struct RunView: View {
             Text(seconds).font(.system(size: size, weight: secondsWeight).monospacedDigit())
         }
         .foregroundStyle(DS.Colors.textPrimary)
+    }
+
+    /// Distance parcourue, vitesse cible (d'après le profil) et vitesse réelle (GPS) pendant un bloc de course.
+    @ViewBuilder
+    private func paceInfo(primary: Color, secondary: Color) -> some View {
+        if viewModel.showsPace {
+            VStack(alignment: .leading, spacing: 4) {
+                if let distance = viewModel.distanceProgressText {
+                    Text(distance).font(.system(size: 22, weight: .heavy)).foregroundStyle(primary)
+                }
+                if let target = viewModel.targetPaceText {
+                    Text("Cible  \(target)").font(.system(size: 15, weight: .semibold)).foregroundStyle(secondary)
+                }
+                if viewModel.locationDenied {
+                    Text("Position refusée : active-la dans Réglages pour voir ta vitesse.")
+                        .font(.system(size: 13, weight: .medium)).foregroundStyle(secondary)
+                } else {
+                    Text("Réel  \(viewModel.realPaceText ?? "…")").font(.system(size: 15, weight: .semibold)).foregroundStyle(primary)
+                }
+            }
+            .padding(.top, 6)
+        }
     }
 }
