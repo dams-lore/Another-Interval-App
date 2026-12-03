@@ -1,6 +1,6 @@
 # T-029 — Course : distance et vitesse réelles pendant le bloc
 
-- **Statut** : à faire
+- **Statut** : en cours (code écrit sur la branche, pas encore poussé ; à tester dehors)
 - **Priorité** : P1
 - **Type** : feat
 - **Dépend de** : T-027
@@ -16,3 +16,10 @@ Dams veut voir, pendant un bloc de course, **la distance, la durée et la vitess
 
 ## Critère de fin (iPhone)
 - [ ] En courant dehors avec l'iPhone, la distance et la vitesse réelles évoluent et se comparent à la cible.
+
+## État du code
+- Domain : `LocationSample`, `DistanceTracker` (haversine, filtre précision > 30 m et sauts > 12 m/s, vitesse lissée sur 10 s), `LocationSource`, `PaceFormat`.
+- Platform : `CoreLocationSource` ; TestSupport : `FakeLocationSource`.
+- `RunViewModel` : distance / cible / réel pour les blocs de distance ; remise à zéro à chaque bloc ; GPS démarré seulement si la séance a des blocs de distance.
+- Info.plist : `NSLocationWhenInUseUsageDescription`.
+- Pas encore fait : indication d'écart (trop lent / trop rapide), version montre (T-030), swift test non lancé (Linux).

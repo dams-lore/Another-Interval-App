@@ -14,13 +14,15 @@ public final class MultiPartRunViewModel {
     private let clock: any AppClock
     private let guidance: (any GuidanceOutput)?
     private let onFinished: (@MainActor (SessionRecord) -> Void)?
-    private let countdown: TimeInterval
+    /// Compte à rebours avant la première partie (réglable tant que la séance n'a pas démarré).
+    public private(set) var countdown: TimeInterval
     private let profile: RunnerProfile?
     private var startedAt: Date?
     private var totalElapsed: TimeInterval = 0
     private var totalRounds = 0
     private var reported = false
     private var stopping = false
+    private let location: (any LocationSource)?
 
     public init(
         workout: Workout,
@@ -28,8 +30,10 @@ public final class MultiPartRunViewModel {
         countdown: TimeInterval = 10,
         profile: RunnerProfile? = nil,
         guidance: (any GuidanceOutput)? = nil,
+        location: (any LocationSource)? = nil,
         onFinished: (@MainActor (SessionRecord) -> Void)? = nil
     ) {
+        self.location = location
         self.profile = profile
         self.workout = workout
         self.clock = clock
@@ -47,6 +51,12 @@ public final class MultiPartRunViewModel {
     /// « PARTIE 2 / 3 » (vide pour une séance simple).
     public var partLabel: String? {
         partCount > 1 ? "PARTIE \(partIndex + 1) / \(partCount)" : nil
+    }
+
+    public func setCountdown(_ seconds: TimeInterval) {
+        guard current.state.phase == .idle, partIndex == 0 else { return }
+        countdown = seconds
+        current = makeViewModel(at: 0, countdown: seconds)
     }
 
     public func start() {
@@ -69,6 +79,7 @@ public final class MultiPartRunViewModel {
             countdown: countdown,
             profile: profile,
             guidance: guidance,
+            location: location,
             onEnded: { [weak self] elapsed, rounds in self?.partEnded(elapsed: elapsed, rounds: rounds) }
         )
     }

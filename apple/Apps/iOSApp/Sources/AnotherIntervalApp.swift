@@ -288,7 +288,7 @@ struct RunHost: View {
         onSave: @escaping @MainActor (Workout) -> Void,
         onClose: @escaping () -> Void
     ) {
-        _runModel = State(initialValue: MultiPartRunViewModel(workout: workout, profile: runner, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished))
+        _runModel = State(initialValue: MultiPartRunViewModel(workout: workout, profile: runner, guidance: SystemGuidanceOutput(), location: CoreLocationSource(), onFinished: onSessionFinished))
         _everyModel = State(initialValue: EveryXViewModel(workout: workout, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished, onSave: onSave, heartRate: heartRate, erg: erg, wearable: wearable))
         isEveryX = workout.format == .emom && !workout.steps.isEmpty && !workout.isMultiPart
         self.onClose = onClose
@@ -303,6 +303,7 @@ struct RunHost: View {
                 partLabel: runModel.partLabel,
                 onStart: { runModel.start() },
                 onStop: { runModel.stopEarly() },
+                countdownChoice: Binding(get: { runModel.countdown }, set: { runModel.setCountdown($0) }),
                 onClose: onClose
             )
             .id(runModel.partIndex)
