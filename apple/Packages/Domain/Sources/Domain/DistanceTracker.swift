@@ -28,7 +28,7 @@ public struct LocationSample: Sendable, Equatable {
 
 /// Cumule la distance parcourue à partir de points GPS et calcule la vitesse réelle.
 /// Les points imprécis ou aberrants (saut > 12 m/s ≈ 43 km/h) sont ignorés.
-public struct DistanceTracker: Sendable, Equatable {
+public struct DistanceTracker: Sendable {
     public static let maxAccuracy = 30.0
     public static let maxSpeedMS = 12.0
     /// Fenêtre de lissage de la vitesse instantanée (secondes).
