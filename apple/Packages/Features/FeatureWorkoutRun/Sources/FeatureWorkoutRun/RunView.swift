@@ -28,16 +28,20 @@ public struct RunView: View {
     }
 
     public var body: some View {
-        let gym = viewModel.displayMode == .gym
+        let counting = viewModel.isCountdown
+        // Pendant le compte à rebours, on affiche toujours l'écran rose « Get Ready » (encre noire, comme le mode gym).
+        let gym = viewModel.displayMode == .gym || counting
         ZStack {
-            if gym {
+            if counting {
+                DS.Colors.countdownBackground.ignoresSafeArea()
+            } else if gym {
                 DS.Colors.gymBackground.ignoresSafeArea()
             } else {
                 DS.Colors.backgroundGradient.ignoresSafeArea()
             }
             VStack(alignment: .leading, spacing: 0) {
                 topBar(gym: gym)
-                if gym { gymContent } else { compactContent }
+                if counting { countdownContent } else if gym { gymContent } else { compactContent }
                 Spacer(minLength: 8)
                 progressBar(gym: gym)
                 controls(gym: gym)
@@ -208,6 +212,28 @@ public struct RunView: View {
         }
         .frame(width: 236, height: 236)
         .padding(12)
+    }
+
+    // MARK: - Compte à rebours
+
+    private var countdownContent: some View {
+        VStack(spacing: 8) {
+            Spacer()
+            Text("GET READY")
+                .font(.system(size: 22, weight: .heavy)).tracking(3)
+                .foregroundStyle(Color.black.opacity(0.6))
+            Text(viewModel.mainTimerText)
+                .font(.system(size: 170, weight: .heavy).monospacedDigit())
+                .foregroundStyle(Color.black)
+                .minimumScaleFactor(0.5).lineLimit(1)
+            Text(viewModel.workout.name)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(Color.black.opacity(0.55))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 24)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: - Mode gym

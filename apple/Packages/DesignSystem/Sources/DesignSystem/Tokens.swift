@@ -31,6 +31,8 @@ public enum DS {
         public static let accentOrange = Color(hex: 0xC27C3A)
         /// Fond du mode gym.
         public static let gymBackground = Color(hex: 0xAAEE66)
+        /// Fond du compte à rebours avant le départ (« Get Ready »), pour toutes les séances.
+        public static let countdownBackground = Color(hex: 0xCD699F)
         /// Fond de l'écran de repos (Every X).
         public static let restBackground = Color(hex: 0x1A1916)
         /// Couleurs des étapes dans les barres de récap (1re étape, 2e, 3e, 4e…).

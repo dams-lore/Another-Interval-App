@@ -222,4 +222,7 @@ public final class RunViewModel {
     }
 
     public var isFinished: Bool { state.phase == .finished }
+
+    /// Vrai pendant le compte à rebours d'avant départ (écran rose « Get Ready »).
+    public var isCountdown: Bool { state.phase == .countdown }
 }

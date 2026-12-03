@@ -312,4 +312,17 @@ enum DemoWorkoutFixture {
         #expect(model.highlightedStepIndex == nil)
         #expect(model.mainTimerText == "00:05") // For Time : temps écoulé
     }
+
+    @Test func countdownIsFlaggedUntilGo() {
+        let clock = TestClock()
+        let workout = Workout(name: "HYROX", format: .amrap, steps: [Step(type: .reps, movement: "Bike", value: 10, unit: "cal")], capTime: 900)
+        let model = RunViewModel(workout: workout, clock: clock, countdown: 10)
+        #expect(!model.isCountdown) // pas encore démarré
+        model.start()
+        #expect(model.isCountdown)
+        #expect(model.mainTimerText == "00:10")
+        clock.advance(by: 11)
+        model.refresh()
+        #expect(!model.isCountdown)
+    }
 }

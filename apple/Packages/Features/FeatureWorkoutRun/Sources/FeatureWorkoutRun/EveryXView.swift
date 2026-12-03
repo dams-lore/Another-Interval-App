@@ -256,9 +256,10 @@ struct EveryXRunView: View {
 
     var body: some View {
         let resting = model.isResting
-        let ink = resting ? DS.Colors.gymBackground : Color.black
+        let ink = (resting && !model.isCountdown) ? DS.Colors.gymBackground : Color.black
         ZStack {
-            (resting ? DS.Colors.restBackground : DS.Colors.gymBackground).ignoresSafeArea()
+            (model.isCountdown ? DS.Colors.countdownBackground
+                : resting ? DS.Colors.restBackground : DS.Colors.gymBackground).ignoresSafeArea()
             VStack(spacing: 0) {
                 topBar(resting: resting, ink: ink)
                 Spacer()
@@ -336,7 +337,7 @@ struct EveryXRunView: View {
 
     private func countdownContent(ink: Color) -> some View {
         VStack(spacing: 8) {
-            Text("DÉPART DANS")
+            Text("GET READY")
                 .font(.system(size: 18, weight: .heavy)).tracking(3).foregroundStyle(ink.opacity(0.6))
             Text(model.countdownText)
                 .font(.system(size: 160, weight: .heavy).monospacedDigit()).foregroundStyle(ink)
