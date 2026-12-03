@@ -1,0 +1,170 @@
+import Foundation
+
+public enum WorkoutSource: String, Sendable, Codable, Equatable {
+    case manual
+    case photoImport
+}
+
+/// Une partie d'une séance composite (ex. « AMRAP 15' », puis « Repos 3' », puis « AMRAP 15' »).
+public struct WorkoutPart: Sendable, Codable, Equatable, Identifiable {
+    public var id: UUID
+    public var title: String?
+    public var format: WorkoutFormat
+    public var steps: [Step]
+    public var capTime: TimeInterval?
+    public var rounds: Int?
+    public var intervalSeconds: TimeInterval?
+
+    public init(
+        id: UUID = UUID(),
+        title: String? = nil,
+        format: WorkoutFormat,
+        steps: [Step] = [],
+        capTime: TimeInterval? = nil,
+        rounds: Int? = nil,
+        intervalSeconds: TimeInterval? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.format = format
+        self.steps = steps
+        self.capTime = capTime
+        self.rounds = rounds
+        self.intervalSeconds = intervalSeconds
+    }
+
+    /// Partie de repos pur (un seul bloc chronométré).
+    public static func rest(seconds: TimeInterval) -> WorkoutPart {
+        WorkoutPart(
+            title: "Repos",
+            format: .intervals,
+            steps: [Step(type: .time, movement: "Repos", value: seconds, unit: "s")],
+            rounds: 1
+        )
+    }
+
+    public var isRest: Bool {
+        guard format == .intervals, steps.count == 1, steps[0].type == .time else { return false }
+        let name = steps[0].movement.lowercased()
+        return name.hasPrefix("rest") || name.hasPrefix("repos")
+    }
+}
+
+/// Modèle de séance. `id` généré côté client (requis par la sync).
+public struct Workout: Sendable, Codable, Equatable, Identifiable {
+    public var id: UUID
+    public var name: String
+    public var format: WorkoutFormat
+    public var sport: String?
+    public var steps: [Step]
+    public var capTime: TimeInterval?
+    public var rounds: Int?
+    /// Durée de chaque intervalle pour « Every X × N » / EMOM (60 s si absent).
+    public var intervalSeconds: TimeInterval?
+    /// Parties suivantes d'une séance composite. Le format, les blocs et le cap de la séance décrivent la
+    /// **première** partie : une séance simple n'a donc aucune partie suivante (anciennes séances inchangées).
+    public var followingParts: [WorkoutPart]
+    public var source: WorkoutSource
+    public var createdAt: Date
+    public var updatedAt: Date
+    public var deletedAt: Date?
+
+    public init(
+        id: UUID = UUID(),
+        name: String,
+        format: WorkoutFormat,
+        sport: String? = nil,
+        steps: [Step] = [],
+        capTime: TimeInterval? = nil,
+        rounds: Int? = nil,
+        intervalSeconds: TimeInterval? = nil,
+        followingParts: [WorkoutPart] = [],
+        source: WorkoutSource = .manual,
+        createdAt: Date = Date(),
+        updatedAt: Date = Date(),
+        deletedAt: Date? = nil
+    ) {
+        self.id = id
+        self.name = name
+        self.format = format
+        self.sport = sport
+        self.steps = steps
+        self.capTime = capTime
+        self.rounds = rounds
+        self.intervalSeconds = intervalSeconds
+        self.followingParts = followingParts
+        self.source = source
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.deletedAt = deletedAt
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        format = try c.decode(WorkoutFormat.self, forKey: .format)
+        sport = try c.decodeIfPresent(String.self, forKey: .sport)
+        steps = try c.decode([Step].self, forKey: .steps)
+        capTime = try c.decodeIfPresent(TimeInterval.self, forKey: .capTime)
+        rounds = try c.decodeIfPresent(Int.self, forKey: .rounds)
+        intervalSeconds = try c.decodeIfPresent(TimeInterval.self, forKey: .intervalSeconds)
+        followingParts = try c.decodeIfPresent([WorkoutPart].self, forKey: .followingParts) ?? []
+        source = try c.decode(WorkoutSource.self, forKey: .source)
+        createdAt = try c.decode(Date.self, forKey: .createdAt)
+        updatedAt = try c.decode(Date.self, forKey: .updatedAt)
+        deletedAt = try c.decodeIfPresent(Date.self, forKey: .deletedAt)
+    }
+
+    /// Toutes les parties dans l'ordre (la première = les champs de la séance).
+    public var parts: [WorkoutPart] {
+        [WorkoutPart(id: id, title: nil, format: format, steps: steps, capTime: capTime, rounds: rounds, intervalSeconds: intervalSeconds)]
+            + followingParts
+    }
+
+    public var isMultiPart: Bool { !followingParts.isEmpty }
+
+    /// La séance réduite à une seule partie (pour la faire tourner par le moteur existant).
+    public func singlePart(at index: Int) -> Workout {
+        let all = parts
+        guard all.indices.contains(index) else { return self }
+        let part = all[index]
+        var copy = self
+        copy.format = part.format
+        copy.steps = part.steps
+        copy.capTime = part.capTime
+        copy.rounds = part.rounds
+        copy.intervalSeconds = part.intervalSeconds
+        copy.followingParts = []
+        if let title = part.title, index > 0 { copy.name = title }
+        return copy
+    }
+
+    /// Règles de validité d'une séance avant de pouvoir la lancer.
+    public func validate() throws {
+        if name.trimmingCharacters(in: .whitespaces).isEmpty {
+            throw DomainError.validation("Le nom de la séance est vide.")
+        }
+        if steps.isEmpty {
+            throw DomainError.validation("La séance n'a aucun bloc.")
+        }
+        for index in followingParts.indices {
+            try singlePart(at: index + 1).validate()
+        }
+        switch format {
+        case .forTime:
+            break
+        case .amrap:
+            guard let capTime, capTime > 0 else {
+                throw DomainError.validation("Un AMRAP demande une durée (time cap) positive.")
+            }
+        case .emom:
+            guard let rounds, rounds > 0 else {
+                throw DomainError.validation("Un EMOM demande un nombre de minutes positif.")
+            }
+        case .intervals:
+            // Blocs chronométrés (travail / repos) ou manuels (reps, distance) : tout est accepté.
+            break
+        }
+    }
+}
