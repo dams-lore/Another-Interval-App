@@ -333,14 +333,15 @@ public struct RunView: View {
     }
 
     private func pauseButton(gym: Bool) -> some View {
+        // Icône système (deux barres) sans fond : plus de pastille ni d'emoji.
         Button { viewModel.togglePause() } label: {
-            Text(viewModel.state.phase == .paused ? "▶" : "⏸")
-                .font(.system(size: gym ? 22 : 18))
-                .foregroundStyle(gym ? Color.black.opacity(0.4) : DS.Colors.textPrimary)
-                .frame(width: gym ? 52 : 80, height: gym ? 52 : 80)
-                .background(gym ? Color.black.opacity(0.1) : DS.Colors.glass,
-                            in: RoundedRectangle(cornerRadius: gym ? DS.Radius.small : DS.Radius.medium))
+            Image(systemName: viewModel.state.phase == .paused ? "play.fill" : "pause.fill")
+                .font(.system(size: 28, weight: .bold))
+                .foregroundStyle(gym ? Color.black : DS.Colors.textPrimary)
+                .frame(width: gym ? 52 : 64, height: gym ? 52 : 64)
+                .contentShape(Rectangle())
         }
+        .accessibilityLabel(viewModel.state.phase == .paused ? "Reprendre" : "Pause")
     }
 
     // MARK: - Texte du chrono
