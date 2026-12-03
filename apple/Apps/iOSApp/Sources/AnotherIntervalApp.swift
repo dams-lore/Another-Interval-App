@@ -303,6 +303,7 @@ struct RunHost: View {
                 partLabel: runModel.partLabel,
                 onStart: { runModel.start() },
                 onStop: { runModel.stopEarly() },
+                countdownChoice: Binding(get: { runModel.countdown }, set: { runModel.setCountdown($0) }),
                 onClose: onClose
             )
             .id(runModel.partIndex)

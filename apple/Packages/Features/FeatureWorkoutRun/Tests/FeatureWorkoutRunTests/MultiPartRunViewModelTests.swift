@@ -24,6 +24,18 @@ import TestSupport
         MultiPartRunViewModel(workout: workout, clock: clock, countdown: 0, onFinished: { box.records.append($0) })
     }
 
+    @Test func countdownChoiceAppliesBeforeStartOnly() {
+        let clock = TestClock()
+        let model = MultiPartRunViewModel(workout: makeWorkout(), clock: clock, countdown: 10)
+        model.setCountdown(5)
+        #expect(model.countdown == 5)
+        model.start()
+        #expect(model.current.state.phase == .countdown)
+        #expect(model.current.state.countdownRemaining == 5)
+        model.setCountdown(10) // ignoré : la séance a démarré
+        #expect(model.countdown == 5)
+    }
+
     @Test func chainsAmrapRestAmrapThenReportsOneSession() {
         let clock = TestClock()
         let box = Box()

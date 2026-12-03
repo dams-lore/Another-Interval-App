@@ -18,8 +18,10 @@ public struct RunView: View {
         partLabel: String? = nil,
         onStart: (() -> Void)? = nil,
         onStop: (() -> Void)? = nil,
+        countdownChoice: Binding<TimeInterval>? = nil,
         onClose: @escaping () -> Void = {}
     ) {
+        self.countdownChoice = countdownChoice
         self.viewModel = viewModel
         self.partLabel = partLabel
         self.onStart = onStart
@@ -27,10 +29,45 @@ public struct RunView: View {
         self.onClose = onClose
     }
 
+    private let countdownChoice: Binding<TimeInterval>?
+
+    private var idleCountdownChoice: Bool { countdownChoice != nil && viewModel.state.phase == .idle }
+
+    /// « Départ dans 5 s / 10 s » avant de lancer la séance (comme pour les Every X).
+    @ViewBuilder
+    private var countdownPicker: some View {
+        if let choice = countdownChoice {
+            HStack {
+                Text("Départ dans")
+                    .font(.system(size: 20, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                    .lineLimit(1).fixedSize()
+                Spacer(minLength: 12)
+                HStack(spacing: 4) {
+                    ForEach([5.0, 10.0], id: \.self) { seconds in
+                        Button { choice.wrappedValue = seconds } label: {
+                            Text("\(Int(seconds)) s")
+                                .font(.system(size: 18, weight: .bold)).lineLimit(1).fixedSize()
+                                .foregroundStyle(choice.wrappedValue == seconds ? Color.white : DS.Colors.textSecondary)
+                                .padding(.horizontal, 18).padding(.vertical, 10)
+                                .background(choice.wrappedValue == seconds ? DS.Colors.textPrimary : Color.clear,
+                                            in: RoundedRectangle(cornerRadius: 16))
+                        }
+                    }
+                }
+                .padding(4)
+                .background(Color.white.opacity(0.4), in: RoundedRectangle(cornerRadius: 20))
+            }
+            .padding(16)
+            .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
+            .padding(.horizontal, 20).padding(.bottom, 8)
+        }
+    }
+
     public var body: some View {
         let counting = viewModel.isCountdown
         // Pendant le compte à rebours, on affiche toujours l'écran rose « Get Ready » (encre noire, comme le mode gym).
-        let gym = viewModel.displayMode == .gym || counting
+        // Un seul mode d'affichage (compact) ; l'encre noire sur fond rose n'existe que pendant le compte à rebours.
+        let gym = counting
         ZStack {
             if counting {
                 DS.Colors.countdownBackground.ignoresSafeArea()
@@ -41,9 +78,10 @@ public struct RunView: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 topBar(gym: gym)
-                if counting { countdownContent } else if gym { gymContent } else { compactContent }
+                if counting { countdownContent } else { compactContent }
                 Spacer(minLength: 8)
-                progressBar(gym: gym)
+                if !counting { progressBar(gym: gym) }
+                if idleCountdownChoice { countdownPicker }
                 controls(gym: gym)
             }
             .padding(.bottom, 12)
@@ -90,7 +128,6 @@ public struct RunView: View {
                 pill(viewModel.roundText)
                 pill(viewModel.totalTimerText)
             }
-            modePill(gym: gym)
         }
         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
     }
@@ -101,24 +138,6 @@ public struct RunView: View {
             .foregroundStyle(DS.Colors.textPrimary)
             .padding(.horizontal, 10).padding(.vertical, 7)
             .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.chip))
-    }
-
-    private func modePill(gym: Bool) -> some View {
-        Button {
-            viewModel.displayMode = gym ? .compact : .gym
-        } label: {
-            HStack(spacing: 4) {
-                Text("compact").fontWeight(gym ? .semibold : .bold)
-                    .foregroundStyle(gym ? Color.black.opacity(0.35) : DS.Colors.textPrimary)
-                Text("|").foregroundStyle(gym ? Color.black.opacity(0.25) : DS.Colors.textFaint)
-                Text("gym").fontWeight(gym ? .heavy : .regular)
-                    .foregroundStyle(gym ? Color.black : DS.Colors.textTertiary)
-            }
-            .font(.system(size: 11))
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(gym ? Color.black.opacity(0.12) : DS.Colors.glassSoft,
-                        in: RoundedRectangle(cornerRadius: DS.Radius.chip))
-        }
     }
 
     // MARK: - Mode compact
@@ -237,50 +256,6 @@ public struct RunView: View {
         .frame(maxWidth: .infinity)
     }
 
-    // MARK: - Mode gym
-
-    private var gymContent: some View {
-        VStack(spacing: 8) {
-            Text(viewModel.totalTimerText)
-                .font(.system(size: 32, weight: .bold).monospacedDigit())
-                .foregroundStyle(Color.black.opacity(0.35))
-                .padding(.top, 40)
-            Capsule().fill(Color.black.opacity(0.15)).frame(width: 48, height: 2)
-            Text(viewModel.mainTimerText)
-                .font(.system(size: 120, weight: .heavy).monospacedDigit())
-                .tracking(-6)
-                .foregroundStyle(Color.black)
-                .minimumScaleFactor(0.5).lineLimit(1)
-            Spacer(minLength: 24)
-            if viewModel.showsExerciseList {
-                VStack(spacing: 10) {
-                    Text(viewModel.blockCounterText)
-                        .font(.system(size: 13, weight: .bold)).tracking(2)
-                        .foregroundStyle(Color.black.opacity(0.5))
-                    exerciseList(gym: true)
-                }
-                .padding(.horizontal, 20)
-            } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(viewModel.blockCounterText)
-                        .font(.system(size: 13, weight: .bold)).tracking(2)
-                        .foregroundStyle(Color.black.opacity(0.5))
-                    Text(viewModel.blockTitle)
-                        .font(.system(size: 32, weight: .heavy))
-                        .foregroundStyle(Color.black)
-                    ForEach(viewModel.blockLines, id: \.self) { line in
-                        Text(line)
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(Color.black.opacity(0.6))
-                    }
-                    paceInfo(primary: Color.black, secondary: Color.black.opacity(0.6))
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 28)
-            }
-        }
-    }
-
     // MARK: - Progression et commandes
 
     @ViewBuilder
@@ -312,6 +287,9 @@ public struct RunView: View {
                 bigButton("▶  Démarrer", gym: gym) { startRun() }
             } else if viewModel.isFinished {
                 bigButton("Terminé", gym: gym) { onClose() }
+            } else if viewModel.isCountdown {
+                // Compte à rebours : seulement la pause, en bas à droite.
+                HStack { Spacer(); pauseButton(gym: gym) }
             } else {
                 HStack(spacing: 10) {
                     bigButton(viewModel.advanceLabel, gym: gym) { viewModel.advance() }

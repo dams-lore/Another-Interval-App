@@ -14,7 +14,8 @@ public final class MultiPartRunViewModel {
     private let clock: any AppClock
     private let guidance: (any GuidanceOutput)?
     private let onFinished: (@MainActor (SessionRecord) -> Void)?
-    private let countdown: TimeInterval
+    /// Compte à rebours avant la première partie (réglable tant que la séance n'a pas démarré).
+    public private(set) var countdown: TimeInterval
     private let profile: RunnerProfile?
     private var startedAt: Date?
     private var totalElapsed: TimeInterval = 0
@@ -50,6 +51,12 @@ public final class MultiPartRunViewModel {
     /// « PARTIE 2 / 3 » (vide pour une séance simple).
     public var partLabel: String? {
         partCount > 1 ? "PARTIE \(partIndex + 1) / \(partCount)" : nil
+    }
+
+    public func setCountdown(_ seconds: TimeInterval) {
+        guard current.state.phase == .idle, partIndex == 0 else { return }
+        countdown = seconds
+        current = makeViewModel(at: 0, countdown: seconds)
     }
 
     public func start() {
