@@ -246,3 +246,70 @@ import TestSupport
 enum DemoWorkoutFixture {
     static let simple = Workout(name: "Simple", format: .forTime, steps: [Step(type: .reps, movement: "Squats", value: 10)])
 }
+
+@MainActor @Suite struct AmrapRunViewModelTests {
+    private func makeModel(_ clock: TestClock, steps: Int = 3, format: WorkoutFormat = .amrap) -> RunViewModel {
+        let all = [
+            Step(type: .reps, movement: "Bike", value: 10, unit: "cal"),
+            Step(type: .reps, movement: "Jump Lunges", value: 20),
+            Step(type: .reps, movement: "Shuttle Run", value: 6),
+        ]
+        let workout = Workout(name: "HYROX", format: format, steps: Array(all.prefix(steps)), capTime: 900)
+        return RunViewModel(workout: workout, clock: clock, countdown: 0)
+    }
+
+    @Test func listsEveryExerciseWithItsReps() {
+        let model = makeModel(TestClock())
+        #expect(model.showsExerciseList)
+        #expect(model.exerciseLines == ["10 cal Bike", "20 Jump Lunges", "6 Shuttle Run"])
+    }
+
+    @Test func amrapShowsTheRemainingTime() {
+        let clock = TestClock()
+        let model = makeModel(clock)
+        model.start()
+        clock.advance(by: 12)
+        model.refresh()
+        #expect(model.mainTimerText == "14:48")
+        #expect(model.totalTimerText == "00:12")
+        #expect(model.blockProgress != nil)
+    }
+
+    @Test func advancingWalksThroughTheExercisesThenCountsARound() {
+        let clock = TestClock()
+        let model = makeModel(clock)
+        model.start()
+        #expect(model.highlightedStepIndex == 0)
+        #expect(model.advanceLabel == "✓  Exo suivant")
+        model.advance()
+        #expect(model.highlightedStepIndex == 1)
+        model.advance()
+        #expect(model.highlightedStepIndex == 2)
+        #expect(model.advanceLabel == "＋  Tour terminé")
+        #expect(model.state.roundsCompleted == 0)
+        model.advance()
+        #expect(model.highlightedStepIndex == 0)
+        #expect(model.state.roundsCompleted == 1)
+        #expect(model.roundText == "R2")
+    }
+
+    @Test func singleExerciseAmrapKeepsThePlusRoundButton() {
+        let model = makeModel(TestClock(), steps: 1)
+        model.start()
+        #expect(model.advanceLabel == "＋  Tour")
+        #expect(model.highlightedStepIndex == nil)
+        model.advance()
+        #expect(model.state.roundsCompleted == 1)
+    }
+
+    @Test func forTimeListsExercisesButDoesNotTrackThem() {
+        let clock = TestClock()
+        let model = makeModel(clock, format: .forTime)
+        model.start()
+        clock.advance(by: 5)
+        model.refresh()
+        #expect(model.showsExerciseList)
+        #expect(model.highlightedStepIndex == nil)
+        #expect(model.mainTimerText == "00:05") // For Time : temps écoulé
+    }
+}

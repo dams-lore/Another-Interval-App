@@ -119,7 +119,48 @@ public struct RunView: View {
 
     // MARK: - Mode compact
 
+    @ViewBuilder
     private var compactContent: some View {
+        if viewModel.showsExerciseList { exerciseCompactContent } else { blockCompactContent }
+    }
+
+    /// For Time / AMRAP : le nom de la séance, la liste des exercices (centrée) et le chrono dans l'anneau.
+    private var exerciseCompactContent: some View {
+        VStack(spacing: 14) {
+            Text(viewModel.workout.name)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(DS.Colors.textSecondary)
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.chip))
+            Text(viewModel.blockCounterText)
+                .font(.system(size: 12, weight: .bold)).tracking(2)
+                .foregroundStyle(DS.Colors.textSecondary)
+            exerciseList(gym: false)
+            ring
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 20).padding(.top, 20)
+    }
+
+    /// Une ligne par exercice, centrée ; l'exercice en cours est en gras et plus gros (AMRAP).
+    private func exerciseList(gym: Bool) -> some View {
+        let lines = viewModel.exerciseLines
+        let highlighted = viewModel.highlightedStepIndex
+        let ink = gym ? Color.black : DS.Colors.textPrimary
+        return VStack(spacing: 8) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+                let isCurrent = highlighted == nil || highlighted == index
+                Text(line)
+                    .font(.system(size: isCurrent ? 32 : 22, weight: isCurrent ? .heavy : .semibold))
+                    .foregroundStyle(ink.opacity(isCurrent ? 1 : 0.4))
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.6).lineLimit(2)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var blockCompactContent: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(viewModel.workout.name)
@@ -163,7 +204,7 @@ public struct RunView: View {
                     .rotationEffect(.degrees(-90))
             }
             // Règle critique n° 3 : même taille minutes / secondes, seule la graisse change.
-            timerText(viewModel.mainTimerText, size: 36, minutesWeight: .bold, secondsWeight: .ultraLight)
+            timerText(viewModel.mainTimerText, size: viewModel.showsExerciseList ? 56 : 36, minutesWeight: .bold, secondsWeight: .ultraLight)
         }
         .frame(width: 236, height: 236)
         .padding(12)
@@ -184,21 +225,31 @@ public struct RunView: View {
                 .foregroundStyle(Color.black)
                 .minimumScaleFactor(0.5).lineLimit(1)
             Spacer(minLength: 24)
-            VStack(alignment: .leading, spacing: 8) {
-                Text(viewModel.blockCounterText)
-                    .font(.system(size: 13, weight: .bold)).tracking(2)
-                    .foregroundStyle(Color.black.opacity(0.5))
-                Text(viewModel.blockTitle)
-                    .font(.system(size: 32, weight: .heavy))
-                    .foregroundStyle(Color.black)
-                ForEach(viewModel.blockLines, id: \.self) { line in
-                    Text(line)
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(Color.black.opacity(0.6))
+            if viewModel.showsExerciseList {
+                VStack(spacing: 10) {
+                    Text(viewModel.blockCounterText)
+                        .font(.system(size: 13, weight: .bold)).tracking(2)
+                        .foregroundStyle(Color.black.opacity(0.5))
+                    exerciseList(gym: true)
                 }
+                .padding(.horizontal, 20)
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(viewModel.blockCounterText)
+                        .font(.system(size: 13, weight: .bold)).tracking(2)
+                        .foregroundStyle(Color.black.opacity(0.5))
+                    Text(viewModel.blockTitle)
+                        .font(.system(size: 32, weight: .heavy))
+                        .foregroundStyle(Color.black)
+                    ForEach(viewModel.blockLines, id: \.self) { line in
+                        Text(line)
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(Color.black.opacity(0.6))
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 28)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 28)
         }
     }
 

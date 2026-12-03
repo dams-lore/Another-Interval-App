@@ -14,6 +14,8 @@ public final class RunViewModel {
     public let workout: Workout
     public var displayMode: RunDisplayMode = .compact
     public private(set) var state: RunState = .idle
+    /// Exercice en cours dans le tour (AMRAP). Repart à 0 à chaque tour terminé.
+    public private(set) var currentStepIndex = 0
 
     private var engine: TimerEngine
     private var detector = RunEventDetector()
@@ -115,6 +117,8 @@ public final class RunViewModel {
             if let remaining = state.blockRemaining { return RunFormat.remaining(remaining) }
             // Bloc manuel (reps, distance) : on compte le temps passé sur le bloc.
             if isCyclic, let blockElapsed = state.blockElapsed { return RunFormat.elapsed(blockElapsed) }
+            // AMRAP : on voit le temps qui reste (le cap), pas le temps écoulé.
+            if isAmrapWithCap, let remaining = state.totalRemaining { return RunFormat.remaining(remaining) }
             return RunFormat.elapsed(state.elapsed)
         }
     }
@@ -163,18 +167,47 @@ public final class RunViewModel {
         isCyclic && configuration.cycle[state.blockIndex % configuration.cycle.count] == nil
     }
 
+    private var isAmrapWithCap: Bool {
+        configuration.format == .amrap && (configuration.capTime ?? 0) > 0
+    }
+
+    /// Vrai quand l'écran liste les exercices du tour (For Time, AMRAP) au lieu d'un titre de bloc.
+    public var showsExerciseList: Bool { !isCyclic && !workout.steps.isEmpty }
+
+    /// Un exercice par ligne (« 10 cal Bike », « 20 Jump Lunges »…).
+    public var exerciseLines: [String] { workout.steps.map { StepFormat.line(for: $0, includeNotes: false) } }
+
+    /// En AMRAP avec plusieurs exercices, on suit où l'athlète en est dans le tour.
+    private var tracksSteps: Bool { configuration.format == .amrap && workout.steps.count > 1 }
+
+    /// Exercice à surligner (`nil` si on ne suit pas les exercices un par un).
+    public var highlightedStepIndex: Int? { tracksSteps ? currentStepIndex : nil }
+
     public var advanceLabel: String {
-        if !isCyclic { return "＋  Tour" }
+        if !isCyclic {
+            guard tracksSteps else { return "＋  Tour" }
+            return currentStepIndex < workout.steps.count - 1 ? "✓  Exo suivant" : "＋  Tour terminé"
+        }
         return currentBlockIsManual ? "✓  Bloc terminé" : "⏭  Skip"
     }
 
     /// Bouton principal : bloc suivant (EMOM, fractionné) ou +1 tour (For Time, AMRAP).
     public func advance() {
-        if isCyclic { skip() } else { completeRound() }
+        if isCyclic {
+            skip()
+        } else if tracksSteps, currentStepIndex < workout.steps.count - 1 {
+            currentStepIndex += 1
+        } else {
+            currentStepIndex = 0
+            completeRound()
+        }
     }
 
     /// Avancement du bloc courant, de 0 à 1 (`nil` si le format n'a pas de blocs).
     public var blockProgress: Double? {
+        if isAmrapWithCap, let cap = configuration.capTime {
+            return min(1, max(0, state.elapsed / cap))
+        }
         guard let elapsed = state.blockElapsed, let remaining = state.blockRemaining else { return nil }
         let length = elapsed + remaining
         guard length > 0 else { return nil }
