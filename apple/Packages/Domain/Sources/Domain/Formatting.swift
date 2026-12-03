@@ -12,6 +12,13 @@ public enum TimeFormat {
 /// Texte d'une étape de séance (« 15 Burpees Over Row », « 20 cal Row », « 400 m Run »).
 public enum StepFormat {
     public static func line(for step: Step, includeNotes: Bool = true) -> String {
+        if let rule = step.restRule {
+            switch rule {
+            case .manual: return "\(step.movement) libre"
+            case .proportional(let factor):
+                return factor == 1 ? "\(step.movement) = temps de travail" : "\(step.movement) = temps de travail × \(number(factor))"
+            }
+        }
         var amount = number(step.value)
         switch (step.type, step.unit) {
         case (.reps, nil), (.reps, "reps"): break
@@ -20,6 +27,7 @@ public enum StepFormat {
         case (_, nil): break
         }
         var text = "\(amount) \(step.movement)"
+        if let intensity = step.intensity { text += " à \(intensity.text)" }
         if let weight = step.weight { text += " (\(number(weight)) kg)" }
         if includeNotes, let notes = step.notes, !notes.isEmpty { text += " — \(notes)" }
         return text

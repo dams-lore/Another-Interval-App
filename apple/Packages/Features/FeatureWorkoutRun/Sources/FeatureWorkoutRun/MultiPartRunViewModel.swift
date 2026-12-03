@@ -15,6 +15,7 @@ public final class MultiPartRunViewModel {
     private let guidance: (any GuidanceOutput)?
     private let onFinished: (@MainActor (SessionRecord) -> Void)?
     private let countdown: TimeInterval
+    private let profile: RunnerProfile?
     private var startedAt: Date?
     private var totalElapsed: TimeInterval = 0
     private var totalRounds = 0
@@ -25,16 +26,18 @@ public final class MultiPartRunViewModel {
         workout: Workout,
         clock: any AppClock = SystemClock(),
         countdown: TimeInterval = 10,
+        profile: RunnerProfile? = nil,
         guidance: (any GuidanceOutput)? = nil,
         onFinished: (@MainActor (SessionRecord) -> Void)? = nil
     ) {
+        self.profile = profile
         self.workout = workout
         self.clock = clock
         self.guidance = guidance
         self.onFinished = onFinished
         self.countdown = countdown
         // Placeholder remplacé juste après (un `self` complet est nécessaire pour capturer le callback).
-        self.current = RunViewModel(workout: workout.singlePart(at: 0), clock: clock, countdown: countdown, guidance: guidance)
+        self.current = RunViewModel(workout: workout.singlePart(at: 0), clock: clock, countdown: countdown, profile: profile, guidance: guidance)
         self.current = makeViewModel(at: 0, countdown: countdown)
     }
 
@@ -64,6 +67,7 @@ public final class MultiPartRunViewModel {
             workout: workout.singlePart(at: index),
             clock: clock,
             countdown: countdown,
+            profile: profile,
             guidance: guidance,
             onEnded: { [weak self] elapsed, rounds in self?.partEnded(elapsed: elapsed, rounds: rounds) }
         )

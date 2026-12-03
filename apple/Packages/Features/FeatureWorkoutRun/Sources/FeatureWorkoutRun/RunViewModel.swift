@@ -31,6 +31,7 @@ public final class RunViewModel {
         workout: Workout,
         clock: any AppClock = SystemClock(),
         countdown: TimeInterval = 10,
+        profile: RunnerProfile? = nil,
         guidance: (any GuidanceOutput)? = nil,
         onFinished: (@MainActor (SessionRecord) -> Void)? = nil,
         onEnded: (@MainActor (_ elapsed: TimeInterval, _ roundsCompleted: Int) -> Void)? = nil
@@ -40,7 +41,7 @@ public final class RunViewModel {
         self.clock = clock
         self.guidance = guidance
         self.onFinished = onFinished
-        self.engine = TimerEngine(configuration: RunConfiguration(workout: workout, countdown: countdown))
+        self.engine = TimerEngine(configuration: RunConfiguration(workout: workout, countdown: countdown, profile: profile))
     }
 
     // MARK: - Actions
@@ -164,7 +165,7 @@ public final class RunViewModel {
 
     /// Vrai si le bloc courant n'a pas de durée : l'athlète le termine lui-même.
     public var currentBlockIsManual: Bool {
-        isCyclic && configuration.cycle[state.blockIndex % configuration.cycle.count] == nil
+        isCyclic && configuration.isManualBlock(at: state.blockIndex % configuration.cycle.count)
     }
 
     private var isAmrapWithCap: Bool {

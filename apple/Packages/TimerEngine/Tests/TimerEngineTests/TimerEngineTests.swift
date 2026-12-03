@@ -347,3 +347,60 @@ private func near(_ value: TimeInterval?, _ expected: TimeInterval) -> Bool {
         #expect(events == [.go, .blockEnded, .sessionFinished])
     }
 }
+
+@Suite struct DynamicRestTests {
+    private let t0 = Date(timeIntervalSince1970: 1_700_000_000)
+    private func at(_ seconds: TimeInterval) -> Date { t0.addingTimeInterval(seconds) }
+
+    /// 3 × (400 m manuel, repos = temps de la course).
+    private func workout(factor: Double = 1) -> Workout {
+        Workout(name: "3x400", format: .intervals, steps: [
+            Step(type: .distance, movement: "Run", value: 400, unit: "m"),
+            Step(type: .time, movement: "Repos", value: 0, restRule: .proportional(factor: factor)),
+        ], rounds: 3)
+    }
+
+    @Test func restLastsAsLongAsTheMeasuredWork() {
+        var engine = TimerEngine(configuration: RunConfiguration(workout: workout(), countdown: 0))
+        engine.start(at: t0)
+        #expect(engine.state(at: at(30)).blockIndex == 0) // la course (manuelle) dure encore
+        engine.skip(at: at(95)) // course de 95 s
+        let rest = engine.state(at: at(100))
+        #expect(rest.blockIndex == 1)
+        #expect(Int((rest.blockRemaining ?? 0).rounded()) == 90) // 95 - 5 s écoulées dans le repos
+        // à 95 + 95 = 190 s le repos est fini : nouvelle course
+        #expect(engine.state(at: at(189)).blockIndex == 1)
+        let next = engine.state(at: at(191))
+        #expect(next.blockIndex == 0)
+        #expect(next.roundIndex == 1)
+    }
+
+    @Test func factorScalesTheRest() {
+        var engine = TimerEngine(configuration: RunConfiguration(workout: workout(factor: 0.5), countdown: 0))
+        engine.start(at: t0)
+        engine.skip(at: at(80)) // course de 80 s -> repos de 40 s
+        #expect(engine.state(at: at(119)).blockIndex == 1)
+        #expect(engine.state(at: at(121)).blockIndex == 0)
+    }
+
+    @Test func restIsNotManualAndTotalDurationIsUnknown() {
+        let configuration = RunConfiguration(workout: workout(), countdown: 0)
+        #expect(configuration.isManualBlock(at: 0))
+        #expect(!configuration.isManualBlock(at: 1))
+        #expect(configuration.restFactor(at: 1) == 1)
+        #expect(configuration.totalDuration == nil)
+    }
+
+    @Test func distanceBlockWithIntensityBecomesTimedWhenAProfileIsKnown() {
+        let profile = RunnerProfile(fifteenKSeconds: 85 * 60)
+        let workout = Workout(name: "Seuil", format: .intervals, steps: [
+            Step(type: .distance, movement: "Run", value: 800, unit: "m", intensity: Intensity(reference: .speed15k, percent: 95)),
+            Step(type: .time, movement: "Repos", value: 60, unit: "s"),
+        ], rounds: 1)
+        let withProfile = RunConfiguration(workout: workout, countdown: 0, profile: profile)
+        #expect(Int((withProfile.cycle[0] ?? 0).rounded()) == 286)
+        #expect(withProfile.cycle[1] == 60)
+        #expect(RunConfiguration(workout: workout, countdown: 0).cycle[0] == nil) // sans profil : bloc manuel
+    }
+}
+

@@ -41,6 +41,16 @@ Exemple 1 — tableau « HYROX You go, I go » : « AMRAP 15' : 10 cal Bike (8/1
   {"type":"reps","movement":"KB Sumo Deadlift High Pull","value":10,"unit":null,"weight":null,"notes":null},
   {"type":"reps","movement":"Wall Ball","value":10,"unit":null,"weight":null,"notes":null}]}]}
 
+Exemple 3 — « 10 x 400 m, repos du même temps que la course ».
+{"name":"10 x 400 m","parts":[{"title":null,"format":"intervals","cap_time":null,"rounds":10,"interval_seconds":null,"steps":[
+  {"type":"distance","movement":"Run","value":400,"unit":"m","weight":null,"notes":null,"intensity_reference":null,"intensity_percent":null,"rest_factor":null},
+  {"type":"time","movement":"Repos","value":0,"unit":"s","weight":null,"notes":null,"intensity_reference":null,"intensity_percent":null,"rest_factor":1}]}]}
+
+Exemple 4 — « 5 x 5 min à 90 % de VMA, repos 2 min ».
+{"name":"5 x 5 min VMA","parts":[{"title":null,"format":"intervals","cap_time":null,"rounds":5,"interval_seconds":null,"steps":[
+  {"type":"time","movement":"Run","value":300,"unit":"s","weight":null,"notes":null,"intensity_reference":"vma","intensity_percent":90,"rest_factor":null},
+  {"type":"time","movement":"Repos","value":120,"unit":"s","weight":null,"notes":null,"intensity_reference":null,"intensity_percent":null,"rest_factor":null}]}]}
+
 Exemple 2 — « Every 5:00 x 6 sets : 20 cal Row + 15 Burpees » (une seule partie).
 {"name":"Every 5:00","parts":[{"title":null,"format":"emom","cap_time":null,"rounds":6,"interval_seconds":300,"steps":[
   {"type":"reps","movement":"Row","value":20,"unit":"cal","weight":null,"notes":null},
@@ -64,7 +74,10 @@ function prompt(today: string): string {
           "value": <nombre>,
           "unit": "km" | "m" | "mi" | "s" | "min" | "cal" | null,
           "weight": <kg si précisé, sinon null>,
-          "notes": "infos supplémentaires si utile, sinon null"
+          "notes": "infos supplémentaires si utile, sinon null",
+          "intensity_reference": "vma" | "speed5k" | "speed10k" | "speed15k" | null,
+          "intensity_percent": <pourcentage de la vitesse de référence (ex: 95), sinon null>,
+          "rest_factor": <repos = temps de travail du bloc précédent × ce facteur (1 = même temps), sinon null>
         }
       ]
     }
@@ -87,6 +100,9 @@ Règles des steps:
 - Pour les temps: type="time", unit="s" ou "min"
 - Si deux valeurs hommes/femmes sont données (ex: 20/16 ou 8/10), prends la première pour value et indique « H/F : 20/16 » dans notes
 - Si plusieurs niveaux sont proposés (RX, Scaled...), prends uniquement le niveau RX (ou le premier)
+- Intensité en pourcentage (« 95 % vitesse 15 km », « 90 % de VMA », « @105 % allure 10 km ») : intensity_reference parmi "vma", "speed5k", "speed10k", "speed15k" et intensity_percent = le pourcentage. Ne calcule JAMAIS toi-même l'allure ou la vitesse : l'app la calcule avec les records du coureur.
+- Repos « du même temps que la course » / « repos = temps de l'effort » : step type "time", movement "Repos", value 0, rest_factor 1 (0.5 pour la moitié, 2 pour le double). Un repos à durée écrite (« repos 1 min ») reste type "time" avec sa durée en secondes.
+- Une répétition « 10 x 400 m » : crée UNE partie "intervals" avec rounds 10 et deux steps (la distance, puis le repos). Si chaque set est différent (set 1 : 800 m / 200 m, set 2 : 700 m / 300 m…), crée tous les blocs un par un, avec un repos entre les sets, rounds 1.
 - « You go, I go » (relais à deux) : garde-le dans le nom de la séance
 - Ignore les emojis, les titres décoratifs et le texte de présentation
 - Si un cap time est indiqué (ex: "12 min AMRAP"), cap_time = 720
@@ -103,7 +119,9 @@ function validatePart(part: any): string | null {
   for (const step of part.steps) {
     if (!STEP_TYPES.includes(step?.type)) return "type d'étape inconnu";
     if (typeof step.movement !== "string" || step.movement.trim() === "") return "mouvement manquant";
-    if (typeof step.value !== "number" || !(step.value > 0)) return "valeur invalide";
+    // Un repos « = temps de travail » n'a pas de durée écrite : rest_factor la remplace.
+    const hasRestFactor = typeof step.rest_factor === "number" && step.rest_factor > 0;
+    if (typeof step.value !== "number" || !(step.value > 0 || (hasRestFactor && step.value >= 0))) return "valeur invalide";
   }
   return null;
 }
