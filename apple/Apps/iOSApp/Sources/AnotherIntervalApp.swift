@@ -30,7 +30,7 @@ enum AppConfig {
 extension AppConfig {
     /// Schéma d'URL par lequel Garmin Connect rouvre l'app (déclaré dans Project.swift) et identifiant de l'app de la montre (watch-garmin/manifest.xml).
     static let garminURLScheme = "app.anotherinterval.ios"
-    static let garminAppID = UUID(uuidString: "a3eb7fa7-c89d-4be8-b8e2-1234567890ab")!
+    static let garminAppID = UUID(uuidString: "b7f361a8-07d8-46e0-8f4a-54ca7546e917")!
 
     static var telemetryAppID: String {
         (Bundle.main.object(forInfoDictionaryKey: "TelemetryDeckAppID") as? String) ?? ""

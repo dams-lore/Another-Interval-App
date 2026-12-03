@@ -2,7 +2,7 @@
 <iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">
   <iq:application
     entry="IntrvlWatchApp"
-    id="a3eb7fa7-c89d-4be8-b8e2-1234567890ab"
+    id="b7f361a8-07d8-46e0-8f4a-54ca7546e917"
     launcherIcon="@Drawables.LauncherIcon"
     minApiLevel="4.0.0"
     name="@Strings.AppName"
