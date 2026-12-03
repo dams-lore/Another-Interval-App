@@ -119,11 +119,20 @@ public struct TimerEngine: Sendable {
         let cycle = configuration.cycle
         let total = cycle.count * configuration.rounds
         var start: TimeInterval = 0
+        var previousStart: TimeInterval = 0
         var ordinal = 0
         while ordinal < total {
-            let natural = cycle[ordinal % cycle.count].map { start + $0 }
+            let index = ordinal % cycle.count
+            let natural: TimeInterval?
+            if ordinal > 0, let factor = configuration.restFactor(at: index) {
+                // Repos calculé : temps réellement mis sur le bloc précédent × facteur.
+                natural = start + factor * max(0, start - previousStart)
+            } else {
+                natural = cycle[index].map { start + $0 }
+            }
             let end = earlyEnds[ordinal] ?? natural
             if let end, elapsed >= end {
+                previousStart = start
                 start = end
                 ordinal += 1
                 continue

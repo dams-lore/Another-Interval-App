@@ -27,8 +27,19 @@ Les séances de course (seuil, VMA, 10 × 400 m…) ne tiennent pas dans le mod�
 - **Cas 02 « De Seuil 1 à Seuil 2 »** : 7 sets de 1000 m, repos 1 min en footing, 95 % allure 15 km = 5:58/km, 105 % = 5:24/km ; répartition 800/200, 700/300, 600/400, 500/500, 400/600 (le tableau porte 400/500 par erreur), 300/700, 200/800 ; durée totale ≈ 45:46.
 - **Cas 03** : 5 × 5 min à 90 % de la VMA (12,8 km/h, 4:42/km, ≈ 1,07 km par bloc), repos 2 min ; durée totale 33 min.
 
+## Livré dans ce ticket (moteur et import, vérifié par les tests)
+- Modèle : `Intensity`, `RestRule`, `RunnerProfile` (VMA saisie ou estimée du 5 km), calcul d'allure/durée, `Step.intensity` / `Step.restRule`.
+- Moteur : repos « = temps de travail × k » calculé sur le temps réellement mis ; bloc distance + intensité chronométré dès qu'un profil est connu.
+- Groupes : `WorkoutPart.repeated(times:restBetween:)`.
+- Import : l'IA renvoie `intensity_reference`, `intensity_percent`, `rest_factor` ; avertissement de cohérence sur l'écran de validation.
+
+## Reste pour les autres tickets
+- Affichage de l'allure cible dans l'écran de course et saisie du profil : T-028 (profil), T-029 (vitesse réelle).
+
 ## Critère de fin (iPhone)
-- [ ] Une séance 03 saisie dans l'app affiche, pour chaque bloc, la durée, la distance estimée et la vitesse cible.
+- [ ] Importer une séance « 10 × 400 m, repos = temps de la course » : l'écran de validation affiche « Repos = temps de travail ».
+- [ ] La séance lancée : le repos dure le temps réellement mis sur la course précédente.
+- [ ] Importer le tableau « Seuil 1 → Seuil 2 » : l'avertissement signale le set 5 (900 m au lieu de 1000 m).
 - [ ] Un repos « = temps de travail » dure bien le temps réellement mis sur la course précédente.
 - [ ] Les séances existantes (AMRAP, Every X, parties) fonctionnent comme avant.
 

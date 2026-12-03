@@ -9,8 +9,23 @@ public struct WorkoutImportDTO: Codable, Sendable, Equatable {
         public var unit: String?
         public var weight: Double?
         public var notes: String?
+        /// Intensité en % d'une référence : « vma », « speed5k », « speed10k », « speed15k ».
+        public var intensityReference: String?
+        public var intensityPercent: Double?
+        /// Repos égal au temps de travail précédent × ce facteur (1 = même temps).
+        public var restFactor: Double?
 
-        public init(type: String, movement: String, value: Double, unit: String? = nil, weight: Double? = nil, notes: String? = nil) {
+        enum CodingKeys: String, CodingKey {
+            case type, movement, value, unit, weight, notes
+            case intensityReference = "intensity_reference"
+            case intensityPercent = "intensity_percent"
+            case restFactor = "rest_factor"
+        }
+
+        public init(type: String, movement: String, value: Double, unit: String? = nil, weight: Double? = nil, notes: String? = nil, intensityReference: String? = nil, intensityPercent: Double? = nil, restFactor: Double? = nil) {
+            self.intensityReference = intensityReference
+            self.intensityPercent = intensityPercent
+            self.restFactor = restFactor
             self.type = type
             self.movement = movement
             self.value = value

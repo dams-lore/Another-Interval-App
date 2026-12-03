@@ -609,3 +609,105 @@ import Domain
         #expect(throws: Never.self) { try hyrox().validate() }
     }
 }
+
+@Suite struct IntensityTests {
+    // Profil de Dams : 15 km en 1h25, 5 km en 23 min.
+    private let profile = RunnerProfile(fiveKSeconds: 23 * 60, fifteenKSeconds: 85 * 60)
+
+    @Test func vmaIsEstimatedFromTheFiveKilometers() throws {
+        let vma = try #require(profile.vma)
+        #expect(abs(vma - 14.18) < 0.02)
+    }
+
+    @Test func enteredVmaWinsOverTheEstimate() {
+        let direct = RunnerProfile(vmaKmh: 15.5, fiveKSeconds: 23 * 60)
+        #expect(direct.vma == 15.5)
+    }
+
+    @Test func noRecordMeansNoTarget() {
+        #expect(RunnerProfile().vma == nil)
+        #expect(RunnerProfile().targetPace(for: Intensity(reference: .speed15k, percent: 95)) == nil)
+    }
+
+    @Test func paceAt95And105PercentOfTheFifteenKilometerSpeed() throws {
+        let slow = try #require(profile.targetPace(for: Intensity(reference: .speed15k, percent: 95)))
+        let fast = try #require(profile.targetPace(for: Intensity(reference: .speed15k, percent: 105)))
+        #expect(Int(slow.rounded()) == 358) // 5:58/km
+        #expect(Int(fast.rounded()) == 324) // 5:24/km
+    }
+
+    @Test func durationOfEightHundredMetersAtNinetyFivePercent() throws {
+        let seconds = try #require(profile.duration(distanceMeters: 800, intensity: Intensity(reference: .speed15k, percent: 95)))
+        #expect(Int(seconds.rounded()) == 286) // 4:46
+    }
+
+    @Test func speedAtNinetyPercentOfTheVma() throws {
+        let speed = try #require(profile.targetSpeed(for: Intensity(reference: .vma, percent: 90)))
+        #expect(abs(speed - 12.76) < 0.05)
+    }
+
+    @Test func stepDistanceIsConvertedToMeters() {
+        #expect(Step(type: .distance, movement: "Run", value: 1.5, unit: "km").distanceMeters == 1500)
+        #expect(Step(type: .distance, movement: "Run", value: 400, unit: "m").distanceMeters == 400)
+        #expect(Step(type: .reps, movement: "Burpees", value: 5).distanceMeters == nil)
+    }
+
+    @Test func linesShowIntensityAndRestRule() {
+        let run = Step(type: .distance, movement: "Run", value: 800, unit: "m", intensity: Intensity(reference: .speed15k, percent: 95))
+        #expect(StepFormat.line(for: run) == "800 m Run à 95 % allure 15 km")
+        #expect(StepFormat.line(for: Step(type: .time, movement: "Repos", value: 0, restRule: .proportional(factor: 1))) == "Repos = temps de travail")
+        #expect(StepFormat.line(for: Step(type: .time, movement: "Repos", value: 0, restRule: .proportional(factor: 0.5))) == "Repos = temps de travail × 0.5")
+        #expect(StepFormat.line(for: Step(type: .time, movement: "Repos", value: 0, restRule: .manual)) == "Repos libre")
+    }
+
+    @Test func stepsWithNewFieldsRoundTripAndOldOnesStillDecode() throws {
+        let step = Step(type: .distance, movement: "Run", value: 400, unit: "m", intensity: Intensity(reference: .vma, percent: 90), restRule: nil)
+        #expect(try JSONDecoder().decode(Step.self, from: JSONEncoder().encode(step)) == step)
+        let rest = Step(type: .time, movement: "Repos", value: 0, restRule: .proportional(factor: 2))
+        #expect(try JSONDecoder().decode(Step.self, from: JSONEncoder().encode(rest)) == rest)
+        let old = #"{"id":"6E6B1B1E-6C8E-4C8B-9F5B-7A3C9C0A1111","type":"reps","movement":"Burpees","value":5}"#
+        let decoded = try JSONDecoder().decode(Step.self, from: Data(old.utf8))
+        #expect(decoded.intensity == nil && decoded.restRule == nil)
+    }
+}
+
+@Suite struct ConsistencyTests {
+    private func seuilWorkout(set5: (Double, Double)) -> Workout {
+        let splits: [(Double, Double)] = [(800, 200), (700, 300), (600, 400), (500, 500), set5, (300, 700), (200, 800)]
+        var steps: [Step] = []
+        for (index, split) in splits.enumerated() {
+            steps.append(Step(type: .distance, movement: "Run", value: split.0, unit: "m", intensity: Intensity(reference: .speed15k, percent: 95)))
+            steps.append(Step(type: .distance, movement: "Run", value: split.1, unit: "m", intensity: Intensity(reference: .speed15k, percent: 105)))
+            if index < splits.count - 1 { steps.append(Step(type: .time, movement: "Repos", value: 60, unit: "s")) }
+        }
+        return Workout(name: "Seuil", format: .intervals, steps: steps, rounds: 1)
+    }
+
+    @Test func flagsTheSetThatDoesNotAddUp() {
+        let warnings = seuilWorkout(set5: (400, 500)).consistencyWarnings
+        #expect(warnings == ["Set 5 : 900 m au lieu de 1000 m — vérifie le tableau."])
+    }
+
+    @Test func noWarningWhenEverySetIsConsistent() {
+        #expect(seuilWorkout(set5: (400, 600)).consistencyWarnings.isEmpty)
+    }
+
+    @Test func nothingToCompareWithFewerThanThreeSets() {
+        let workout = Workout(name: "W", format: .intervals, steps: [
+            Step(type: .distance, movement: "Run", value: 400, unit: "m"),
+            Step(type: .time, movement: "Repos", value: 60),
+            Step(type: .distance, movement: "Run", value: 800, unit: "m"),
+        ])
+        #expect(workout.consistencyWarnings.isEmpty)
+    }
+
+    @Test func repeatedPartInsertsRestBetweenRepetitions() {
+        let part = WorkoutPart(format: .intervals, steps: [Step(type: .distance, movement: "Run", value: 200, unit: "m")], rounds: 5)
+        let all = part.repeated(times: 4, restBetween: 120)
+        #expect(all.count == 7)
+        #expect(all.filter(\.isRest).count == 3)
+        #expect(Set(all.map(\.id)).count == 7)
+        #expect(part.repeated(times: 0).isEmpty)
+    }
+}
+
