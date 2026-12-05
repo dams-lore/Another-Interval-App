@@ -6,21 +6,33 @@ import DesignSystem
 /// « Départ dans », puis Démarrer / Enregistrer sans lancer.
 public struct WorkoutSetupView: View {
     let model: WorkoutSetupViewModel
+    let heartRate: (any HeartRateSource)?
+    let erg: (any ErgSource)?
+    let wearable: (any WearableLink)?
     let onStart: (Workout, TimeInterval) -> Void
     let onSave: (Workout) -> Void
     let onClose: () -> Void
 
     public init(
         model: WorkoutSetupViewModel,
+        heartRate: (any HeartRateSource)? = nil,
+        erg: (any ErgSource)? = nil,
+        wearable: (any WearableLink)? = nil,
         onStart: @escaping (Workout, TimeInterval) -> Void,
         onSave: @escaping (Workout) -> Void,
         onClose: @escaping () -> Void
     ) {
         self.model = model
+        self.heartRate = heartRate
+        self.erg = erg
+        self.wearable = wearable
         self.onStart = onStart
         self.onSave = onSave
         self.onClose = onClose
     }
+
+    @State private var showHeartRatePicker = false
+    @State private var showErgPicker = false
 
     public var body: some View {
         ZStack {
@@ -75,6 +87,33 @@ public struct WorkoutSetupView: View {
                         }
                     }
 
+                    if heartRate != nil || erg != nil || wearable != nil {
+                        card {
+                            if let source = heartRate {
+                                DeviceRow(title: "♥  Fréquence cardiaque", source: source, detail: source.bpm.map(String.init)) {
+                                    showHeartRatePicker = true
+                                }
+                            }
+                            if let watch = wearable {
+                                Button { watch.selectDevice() } label: {
+                                    HStack {
+                                        Text("⌚  Montre Garmin")
+                                            .font(.system(size: 18, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                                        Spacer()
+                                        Text(watch.statusText)
+                                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(DS.Colors.accentPurple)
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            if let source = erg {
+                                DeviceRow(title: "Rameur Concept2", source: source, detail: source.reading?.calories.map { "\($0) cal" }) {
+                                    showErgPicker = true
+                                }
+                            }
+                        }
+                    }
+
                     card {
                         HStack {
                             Text("Départ dans")
@@ -117,6 +156,29 @@ public struct WorkoutSetupView: View {
                     }
                 }
                 .padding(20)
+            }
+        }
+        .sheet(isPresented: $showHeartRatePicker) {
+            if let source = heartRate {
+                DevicePickerView(
+                    title: "Fréquence cardiaque",
+                    help: "Active « Diffuser la FC » sur ta montre (ou mets ton capteur de poitrine), puis choisis-la dans la liste. Le Bluetooth ne marche pas dans le simulateur.",
+                    source: source,
+                    connectedDetail: { source.bpm.map { "\($0) bpm" } },
+                    onClose: { showHeartRatePicker = false }
+                )
+            }
+        }
+        .sheet(isPresented: $showErgPicker) {
+            if let source = erg {
+                DevicePickerView(
+                    title: "Rameur Concept2",
+                    help: "1. Sur le moniteur PM5 : Menu → Connexion → Recherche… (ferme ErgData). 2. Ton moniteur apparaît ici : touche-le. Le Bluetooth ne marche pas dans le simulateur.",
+                    source: source,
+                    connectedDetail: { source.reading?.calories.map { "\($0) cal" } },
+                    extraAction: source.canReset ? (title: "Remettre le rameur à zéro", action: { source.resetMachine() }) : nil,
+                    onClose: { showErgPicker = false }
+                )
             }
         }
     }
