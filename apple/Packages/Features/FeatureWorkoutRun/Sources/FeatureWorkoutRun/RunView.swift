@@ -3,7 +3,7 @@ import Domain
 import TimerEngine
 import DesignSystem
 
-/// Écran de séance (Figma : « Run — Compact (Intervals) » et « Run — Gym Mode »).
+/// Écran de séance (Figma : « Run — Compact (Intervals) »; un seul mode d'affichage).
 /// Polices : Manrope n'est pas encore embarquée, police système en attendant.
 public struct RunView: View {
     let viewModel: RunViewModel
@@ -18,10 +18,8 @@ public struct RunView: View {
         partLabel: String? = nil,
         onStart: (() -> Void)? = nil,
         onStop: (() -> Void)? = nil,
-        countdownChoice: Binding<TimeInterval>? = nil,
         onClose: @escaping () -> Void = {}
     ) {
-        self.countdownChoice = countdownChoice
         self.viewModel = viewModel
         self.partLabel = partLabel
         self.onStart = onStart
@@ -29,60 +27,23 @@ public struct RunView: View {
         self.onClose = onClose
     }
 
-    private let countdownChoice: Binding<TimeInterval>?
-
-    private var idleCountdownChoice: Bool { countdownChoice != nil && viewModel.state.phase == .idle }
-
-    /// « Départ dans 5 s / 10 s » avant de lancer la séance (comme pour les Every X).
-    @ViewBuilder
-    private var countdownPicker: some View {
-        if let choice = countdownChoice {
-            HStack {
-                Text("Départ dans")
-                    .font(.system(size: 20, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
-                    .lineLimit(1).fixedSize()
-                Spacer(minLength: 12)
-                HStack(spacing: 4) {
-                    ForEach([5.0, 10.0], id: \.self) { seconds in
-                        Button { choice.wrappedValue = seconds } label: {
-                            Text("\(Int(seconds)) s")
-                                .font(.system(size: 18, weight: .bold)).lineLimit(1).fixedSize()
-                                .foregroundStyle(choice.wrappedValue == seconds ? Color.white : DS.Colors.textSecondary)
-                                .padding(.horizontal, 18).padding(.vertical, 10)
-                                .background(choice.wrappedValue == seconds ? DS.Colors.textPrimary : Color.clear,
-                                            in: RoundedRectangle(cornerRadius: 16))
-                        }
-                    }
-                }
-                .padding(4)
-                .background(Color.white.opacity(0.4), in: RoundedRectangle(cornerRadius: 20))
-            }
-            .padding(16)
-            .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
-            .padding(.horizontal, 20).padding(.bottom, 8)
-        }
-    }
-
     public var body: some View {
         let counting = viewModel.isCountdown
-        // Pendant le compte à rebours, on affiche toujours l'écran rose « Get Ready » (encre noire, comme le mode gym).
+        // Pendant le compte à rebours, on affiche toujours l'écran rose « Get Ready » (encre noire).
         // Un seul mode d'affichage (compact) ; l'encre noire sur fond rose n'existe que pendant le compte à rebours.
-        let gym = counting
+        let pink = counting
         ZStack {
             if counting {
                 DS.Colors.countdownBackground.ignoresSafeArea()
-            } else if gym {
-                DS.Colors.gymBackground.ignoresSafeArea()
             } else {
                 DS.Colors.backgroundGradient.ignoresSafeArea()
             }
             VStack(alignment: .leading, spacing: 0) {
-                topBar(gym: gym)
+                topBar(pink: pink)
                 if counting { countdownContent } else { compactContent }
                 Spacer(minLength: 8)
-                if !counting { progressBar(gym: gym) }
-                if idleCountdownChoice { countdownPicker }
-                controls(gym: gym)
+                if !counting { progressBar(pink: pink) }
+                controls(pink: pink)
             }
             .padding(.bottom, 12)
         }
@@ -106,18 +67,18 @@ public struct RunView: View {
 
     // MARK: - Barre du haut
 
-    private func topBar(gym: Bool) -> some View {
+    private func topBar(pink: Bool) -> some View {
         HStack(spacing: 6) {
             Button(action: { stopRun(); onClose() }) {
                 Text("■  Stop")
-                    .font(.system(size: gym ? 14 : 15, weight: .bold))
-                    .foregroundStyle(gym ? Color.black : DS.Colors.accentError)
+                    .font(.system(size: pink ? 14 : 15, weight: .bold))
+                    .foregroundStyle(pink ? Color.black : DS.Colors.accentError)
                     .padding(.horizontal, 12).padding(.vertical, 10)
-                    .background(gym ? Color.black.opacity(0.12) : DS.Colors.accentError.opacity(0.14),
+                    .background(pink ? Color.black.opacity(0.12) : DS.Colors.accentError.opacity(0.14),
                                 in: RoundedRectangle(cornerRadius: DS.Radius.chip))
             }
             Spacer()
-            if gym {
+            if pink {
                 Text(viewModel.roundText)
                     .font(.system(size: 14, weight: .heavy))
                     .foregroundStyle(DS.Colors.gymBackground)
@@ -158,7 +119,7 @@ public struct RunView: View {
             Text(viewModel.blockCounterText)
                 .font(.system(size: 12, weight: .bold)).tracking(2)
                 .foregroundStyle(DS.Colors.textSecondary)
-            exerciseList(gym: false)
+            exerciseList(pink: false)
             ring
         }
         .frame(maxWidth: .infinity)
@@ -166,10 +127,10 @@ public struct RunView: View {
     }
 
     /// Une ligne par exercice, centrée ; l'exercice en cours est en gras et plus gros (AMRAP).
-    private func exerciseList(gym: Bool) -> some View {
+    private func exerciseList(pink: Bool) -> some View {
         let lines = viewModel.exerciseLines
         let highlighted = viewModel.highlightedStepIndex
-        let ink = gym ? Color.black : DS.Colors.textPrimary
+        let ink = pink ? Color.black : DS.Colors.textPrimary
         return VStack(spacing: 8) {
             ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                 let isCurrent = highlighted == nil || highlighted == index
@@ -259,66 +220,66 @@ public struct RunView: View {
     // MARK: - Progression et commandes
 
     @ViewBuilder
-    private func progressBar(gym: Bool) -> some View {
+    private func progressBar(pink: Bool) -> some View {
         if let overall = viewModel.overallProgress {
             HStack(spacing: 12) {
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(gym ? Color.black.opacity(0.12) : Color.white.opacity(0.45))
+                        Capsule().fill(pink ? Color.black.opacity(0.12) : Color.white.opacity(0.45))
                         Capsule()
-                            .fill(gym ? Color.black : DS.Colors.accentGreen)
+                            .fill(pink ? Color.black : DS.Colors.accentGreen)
                             .frame(width: proxy.size.width * Double(overall.done) / Double(max(1, overall.total)))
                     }
                 }
                 .frame(height: 6)
                 Text("\(overall.done) / \(overall.total)")
                     .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(gym ? Color.black.opacity(0.45) : DS.Colors.textSecondary)
+                    .foregroundStyle(pink ? Color.black.opacity(0.45) : DS.Colors.textSecondary)
             }
             .padding(.horizontal, 24).padding(.vertical, 10)
         }
     }
 
     @ViewBuilder
-    private func controls(gym: Bool) -> some View {
+    private func controls(pink: Bool) -> some View {
         let phase = viewModel.state.phase
         VStack(spacing: 12) {
             if phase == .idle {
-                bigButton("▶  Démarrer", gym: gym) { startRun() }
+                bigButton("▶  Démarrer", pink: pink) { startRun() }
             } else if viewModel.isFinished {
-                bigButton("Terminé", gym: gym) { onClose() }
+                bigButton("Terminé", pink: pink) { onClose() }
             } else if viewModel.isCountdown {
                 // Compte à rebours : seulement la pause, en bas à droite.
-                HStack { Spacer(); pauseButton(gym: gym) }
+                HStack { Spacer(); pauseButton(pink: pink) }
             } else {
                 HStack(spacing: 10) {
-                    bigButton(viewModel.advanceLabel, gym: gym) { viewModel.advance() }
-                    pauseButton(gym: gym)
+                    bigButton(viewModel.advanceLabel, pink: pink) { viewModel.advance() }
+                    pauseButton(pink: pink)
                 }
             }
         }
         .padding(.horizontal, 20)
     }
 
-    private func bigButton(_ title: String, gym: Bool, action: @escaping () -> Void) -> some View {
+    private func bigButton(_ title: String, pink: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: gym ? 16 : 20, weight: .bold))
-                .foregroundStyle(gym ? DS.Colors.gymBackground : Color.white)
+                .font(.system(size: pink ? 16 : 20, weight: .bold))
+                .foregroundStyle(pink ? DS.Colors.gymBackground : Color.white)
                 .frame(maxWidth: .infinity)
-                .frame(height: gym ? 52 : 80)
-                .background(gym ? Color.black.opacity(0.88) : DS.Colors.accentGreen,
-                            in: RoundedRectangle(cornerRadius: gym ? DS.Radius.small : DS.Radius.medium))
+                .frame(height: pink ? 52 : 80)
+                .background(pink ? Color.black.opacity(0.88) : DS.Colors.accentGreen,
+                            in: RoundedRectangle(cornerRadius: pink ? DS.Radius.small : DS.Radius.medium))
         }
     }
 
-    private func pauseButton(gym: Bool) -> some View {
+    private func pauseButton(pink: Bool) -> some View {
         // Icône système (deux barres) sans fond : plus de pastille ni d'emoji.
         Button { viewModel.togglePause() } label: {
             Image(systemName: viewModel.state.phase == .paused ? "play.fill" : "pause.fill")
                 .font(.system(size: 28, weight: .bold))
-                .foregroundStyle(gym ? Color.black : DS.Colors.textPrimary)
-                .frame(width: gym ? 52 : 64, height: gym ? 52 : 64)
+                .foregroundStyle(pink ? Color.black : DS.Colors.textPrimary)
+                .frame(width: pink ? 52 : 64, height: pink ? 52 : 64)
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(viewModel.state.phase == .paused ? "Reprendre" : "Pause")

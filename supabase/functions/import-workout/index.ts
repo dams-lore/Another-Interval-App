@@ -100,6 +100,7 @@ Règles des steps:
 - Pour les temps: type="time", unit="s" ou "min"
 - Si deux valeurs hommes/femmes sont données (ex: 20/16 ou 8/10), prends la première pour value et indique « H/F : 20/16 » dans notes
 - Si plusieurs niveaux sont proposés (RX, Scaled...), prends uniquement le niveau RX (ou le premier)
+- Une annotation écrite d'une autre couleur sous ou à côté d'un nombre (ex. « 150 » avec « 120-110 » en rouge dessous) est une variante : garde le nombre principal dans value et recopie la variante dans notes (« H/F : 120/110 »). Ne l'ignore jamais.
 - Intensité en pourcentage (« 95 % vitesse 15 km », « 90 % de VMA », « @105 % allure 10 km ») : intensity_reference parmi "vma", "speed5k", "speed10k", "speed15k" et intensity_percent = le pourcentage. Ne calcule JAMAIS toi-même l'allure ou la vitesse : l'app la calcule avec les records du coureur.
 - Repos « du même temps que la course » / « repos = temps de l'effort » : step type "time", movement "Repos", value 0, rest_factor 1 (0.5 pour la moitié, 2 pour le double). Un repos à durée écrite (« repos 1 min ») reste type "time" avec sa durée en secondes.
 - Une répétition « 10 x 400 m » : crée UNE partie "intervals" avec rounds 10 et deux steps (la distance, puis le repos). Si chaque set est différent (set 1 : 800 m / 200 m, set 2 : 700 m / 300 m…), crée tous les blocs un par un, avec un repos entre les sets, rounds 1.

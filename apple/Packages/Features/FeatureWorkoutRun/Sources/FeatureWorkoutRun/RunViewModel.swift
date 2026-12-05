@@ -3,16 +3,10 @@ import Observation
 import Domain
 import TimerEngine
 
-public enum RunDisplayMode: String, Sendable, CaseIterable {
-    case compact
-    case gym
-}
-
 /// ViewModel de l'écran de séance : ne parle qu'au Domain et au TimerEngine.
 @MainActor @Observable
 public final class RunViewModel {
     public let workout: Workout
-    public var displayMode: RunDisplayMode = .compact
     public private(set) var state: RunState = .idle
     /// Exercice en cours dans le tour (AMRAP). Repart à 0 à chaque tour terminé.
     public private(set) var currentStepIndex = 0
