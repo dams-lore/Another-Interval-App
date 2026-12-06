@@ -97,7 +97,7 @@ public struct WorkoutSetupView: View {
                             if let watch = wearable {
                                 Button { watch.selectDevice() } label: {
                                     HStack {
-                                        Text("⌚  Montre Garmin")
+                                        Text("⌚  Watch")
                                             .font(.system(size: 18, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
                                         Spacer()
                                         Text(watch.statusText)

@@ -11,9 +11,9 @@ public final class GarminWearableLink: WearableLink {
     public private(set) var isConnected = false
     public private(set) var deviceName: String?
 
-    /// Texte affiché sur la ligne « Montre Garmin ».
+    /// Texte affiché sur la ligne « Watch ».
     public var statusText: String {
-        if isConnected { return deviceName ?? "Connectée" }
+        if isConnected { return deviceName ?? "Watch connectée" }
         return deviceName.map { "\($0) · non connectée" } ?? "Connecter"
     }
 
