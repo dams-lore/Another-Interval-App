@@ -22,6 +22,8 @@ public final class MultiPartRunViewModel {
     private var reported = false
     private var stopping = false
     private let location: (any LocationSource)?
+    private let heartRate: (any HeartRateSource)?
+    private var allHRSamples: [HRSample] = []
 
     public init(
         workout: Workout,
@@ -30,9 +32,11 @@ public final class MultiPartRunViewModel {
         profile: RunnerProfile? = nil,
         guidance: (any GuidanceOutput)? = nil,
         location: (any LocationSource)? = nil,
+        heartRate: (any HeartRateSource)? = nil,
         onFinished: (@MainActor (SessionRecord) -> Void)? = nil
     ) {
         self.location = location
+        self.heartRate = heartRate
         self.profile = profile
         self.workout = workout
         self.clock = clock
@@ -73,12 +77,15 @@ public final class MultiPartRunViewModel {
             profile: profile,
             guidance: guidance,
             location: location,
+            heartRate: heartRate,
             onEnded: { [weak self] elapsed, rounds in self?.partEnded(elapsed: elapsed, rounds: rounds) }
         )
     }
 
     private func partEnded(elapsed: TimeInterval, rounds: Int) {
         guard !isFinished else { return }
+        // La FC de cette partie est décalée du temps déjà écoulé : une seule courbe pour toute la séance.
+        allHRSamples += current.hrSamples.map { HRSample(t: $0.t + totalElapsed, bpm: $0.bpm) }
         totalElapsed += elapsed
         // Seuls les tours des parties qui comptent des tours (pas le repos) s'additionnent.
         if !workout.parts[partIndex].isRest { totalRounds += rounds }
@@ -98,6 +105,6 @@ public final class MultiPartRunViewModel {
         isFinished = true
         guard !reported, let startedAt, totalElapsed >= 5 else { return }
         reported = true
-        onFinished?(SessionRecord(workout: workout, startedAt: startedAt, duration: totalElapsed, roundsCompleted: totalRounds))
+        onFinished?(SessionRecord(workout: workout, startedAt: startedAt, duration: totalElapsed, roundsCompleted: totalRounds, hrSamples: allHRSamples))
     }
 }

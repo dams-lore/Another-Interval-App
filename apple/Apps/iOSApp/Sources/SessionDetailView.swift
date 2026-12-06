@@ -37,6 +37,7 @@ struct SessionDetailView: View {
                         ForEach(Array(record.workout.recapSections.enumerated()), id: \.offset) { _, section in
                             RecapCard(header: section.header, lines: section.lines, footnote: nil)
                         }
+                        SessionHeartRateView(samples: record.hrSamples)
                         redoButton
                     }
                     .padding(20)

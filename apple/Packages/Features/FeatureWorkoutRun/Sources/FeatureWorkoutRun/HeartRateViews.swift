@@ -177,3 +177,20 @@ struct HeartRateCard: View {
         .overlay(RoundedRectangle(cornerRadius: 28).stroke(DS.Colors.glassBorder, lineWidth: 1))
     }
 }
+
+/// Courbe de FC d'une séance terminée (tous formats) ; l'emplacement reste réservé sans capteur.
+public struct SessionHeartRateView: View {
+    let samples: [HRSample]
+
+    public init(samples: [HRSample]) {
+        self.samples = samples
+    }
+
+    public var body: some View {
+        if samples.count >= 2 {
+            HeartRateCard(samples: samples, interval: 60, selectedSet: nil)
+        } else {
+            HeartRateEmptyCard()
+        }
+    }
+}

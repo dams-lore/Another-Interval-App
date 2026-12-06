@@ -22,6 +22,10 @@ public final class RunViewModel {
     private var reported = false
     private let profile: RunnerProfile?
     private let location: (any LocationSource)?
+    private let heartRate: (any HeartRateSource)?
+    /// Mesures de FC de cette partie (une par seconde, `t` = secondes depuis le départ du chrono).
+    public private(set) var hrSamples: [HRSample] = []
+    private var lastHRSampleTime: TimeInterval = -.infinity
     private var tracker = DistanceTracker()
     private var trackedBlock = -1
     private var lastSampleT: TimeInterval?
@@ -33,12 +37,14 @@ public final class RunViewModel {
         profile: RunnerProfile? = nil,
         guidance: (any GuidanceOutput)? = nil,
         location: (any LocationSource)? = nil,
+        heartRate: (any HeartRateSource)? = nil,
         onFinished: (@MainActor (SessionRecord) -> Void)? = nil,
         onEnded: (@MainActor (_ elapsed: TimeInterval, _ roundsCompleted: Int) -> Void)? = nil
     ) {
         self.onEnded = onEnded
         self.profile = profile
         self.location = location
+        self.heartRate = heartRate
         self.workout = workout
         self.clock = clock
         self.guidance = guidance
@@ -52,6 +58,7 @@ public final class RunViewModel {
     public func refresh() {
         state = engine.state(at: clock.now())
         trackDistance()
+        recordHeartRate()
         for event in detector.events(for: state) {
             guidance?.play(Self.cue(for: event))
         }
@@ -65,7 +72,7 @@ public final class RunViewModel {
         location?.stop()
         onEnded?(state.elapsed, state.roundsCompleted)
         guard state.elapsed >= 5 else { return }
-        onFinished?(SessionRecord(workout: workout, startedAt: startedAt, duration: state.elapsed, roundsCompleted: state.roundsCompleted))
+        onFinished?(SessionRecord(workout: workout, startedAt: startedAt, duration: state.elapsed, roundsCompleted: state.roundsCompleted, hrSamples: hrSamples))
     }
 
     static func cue(for event: RunEvent) -> GuidanceCue {
@@ -107,6 +114,20 @@ public final class RunViewModel {
     public func stop() {
         engine.finish(at: clock.now())
         refresh()
+    }
+
+    // MARK: - Fréquence cardiaque
+
+    /// Dernière FC reçue (`nil` : pas de capteur connecté).
+    public var currentBPM: Int? { heartRate?.bpm }
+
+    /// Une mesure par seconde, seulement pendant que le chrono tourne.
+    private func recordHeartRate() {
+        guard state.phase == .running, let bpm = heartRate?.bpm else { return }
+        let t = state.elapsed
+        guard t - lastHRSampleTime >= 1 else { return }
+        lastHRSampleTime = t
+        hrSamples.append(HRSample(t: t, bpm: bpm))
     }
 
     // MARK: - Distance et vitesse (blocs de course)

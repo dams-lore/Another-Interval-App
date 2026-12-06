@@ -78,6 +78,7 @@ public struct RunView: View {
                     .background(Color.black.opacity(0.12), in: RoundedRectangle(cornerRadius: DS.Radius.chip))
             }
             Spacer()
+            if let bpm = viewModel.currentBPM { topPill("♥ \(bpm)") }
             if let partLabel { topPill(partLabel) }
             topPill(viewModel.roundText)
         }

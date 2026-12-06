@@ -330,7 +330,7 @@ struct RunHost: View {
                     onSave(workout)
                     let model = MultiPartRunViewModel(
                         workout: workout, countdown: countdown, profile: runner,
-                        guidance: SystemGuidanceOutput(), location: CoreLocationSource(), onFinished: onSessionFinished
+                        guidance: SystemGuidanceOutput(), location: CoreLocationSource(), heartRate: heartRate, onFinished: onSessionFinished
                     )
                     runModel = model
                     model.start()

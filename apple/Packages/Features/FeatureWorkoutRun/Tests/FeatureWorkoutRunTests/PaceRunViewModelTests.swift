@@ -74,3 +74,49 @@ import TestSupport
         #expect(model.locationDenied)
     }
 }
+
+@MainActor @Suite struct HeartRateRunTests {
+    private func workout() -> Workout {
+        Workout(name: "AMRAP", format: .amrap, steps: [Step(type: .reps, movement: "Squat", value: 10)], capTime: 60,
+                followingParts: [.rest(seconds: 30)])
+    }
+
+    @Test func recordsOneSamplePerSecondWhileRunning() {
+        let clock = TestClock()
+        let hr = FakeHeartRateSource(bpm: 140)
+        let model = RunViewModel(workout: Workout(name: "A", format: .amrap, steps: [Step(type: .reps, movement: "Squat", value: 10)], capTime: 60),
+                                 clock: clock, countdown: 0, heartRate: hr)
+        model.start()
+        for _ in 0..<5 { clock.advance(by: 1); model.refresh() }
+        #expect(model.hrSamples.count >= 5)
+        #expect(model.hrSamples.allSatisfy { $0.bpm == 140 })
+        #expect(model.currentBPM == 140)
+    }
+
+    @Test func noSamplesWithoutSensor() {
+        let clock = TestClock()
+        let model = RunViewModel(workout: Workout(name: "A", format: .amrap, steps: [Step(type: .reps, movement: "Squat", value: 10)], capTime: 60),
+                                 clock: clock, countdown: 0, heartRate: FakeHeartRateSource(bpm: nil))
+        model.start()
+        for _ in 0..<3 { clock.advance(by: 1); model.refresh() }
+        #expect(model.hrSamples.isEmpty)
+        #expect(model.currentBPM == nil)
+    }
+
+    @Test func multiPartMergesSamplesOnOneTimeline() {
+        let clock = TestClock()
+        let box = Box()
+        let hr = FakeHeartRateSource(bpm: 150)
+        let model = MultiPartRunViewModel(workout: workout(), clock: clock, countdown: 0, heartRate: hr, onFinished: { box.records.append($0) })
+        model.start()
+        for _ in 0..<62 { clock.advance(by: 1); model.current.refresh() } // fin de l'AMRAP (60 s) puis repos
+        for _ in 0..<31 { clock.advance(by: 1); model.current.refresh() }
+        #expect(box.records.count == 1)
+        let samples = box.records[0].hrSamples
+        #expect(samples.count > 60)
+        #expect(samples.map(\.t) == samples.map(\.t).sorted())
+        #expect((samples.last?.t ?? 0) > 60) // la partie repos est décalée après l'AMRAP
+    }
+
+    private final class Box { var records: [SessionRecord] = [] }
+}
