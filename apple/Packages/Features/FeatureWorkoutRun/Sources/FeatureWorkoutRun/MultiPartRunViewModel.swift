@@ -109,11 +109,14 @@ public final class MultiPartRunViewModel {
     private func finish() {
         guard !isFinished else { return }
         isFinished = true
-        guard !reported, let startedAt, totalElapsed >= 5 else { return }
-        reported = true
+        // Le récap s'affiche pour toute séance de plus d'une seconde ; elle n'entre dans l'historique qu'à partir de 5 s.
+        guard !reported, let startedAt, totalElapsed >= 1 else { return }
         let result = SessionRecord(workout: workout, startedAt: startedAt, duration: totalElapsed, roundsCompleted: totalRounds,
                                    hrSamples: allHRSamples, blockResults: allBlocks)
         record = result
-        onFinished?(result)
+        if totalElapsed >= 5 {
+            reported = true
+            onFinished?(result)
+        }
     }
 }

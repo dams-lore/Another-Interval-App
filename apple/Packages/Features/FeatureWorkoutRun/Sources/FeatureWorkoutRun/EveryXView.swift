@@ -296,7 +296,7 @@ struct EveryXRunView: View {
 
     private func topBar(resting: Bool, ink: Color) -> some View {
         HStack {
-            pill("Stop", ink: ink, resting: resting) { model.stop(); onClose() }
+            pill("Stop", ink: ink, resting: resting) { model.stop(); if !model.hasActivity { onClose() } }  // sinon la vue bascule sur le récap
             Spacer()
             if model.erg != nil {
                 Button { showErgPicker = true } label: {

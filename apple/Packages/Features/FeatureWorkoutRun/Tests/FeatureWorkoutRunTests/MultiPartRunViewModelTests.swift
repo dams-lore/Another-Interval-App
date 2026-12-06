@@ -24,6 +24,18 @@ import TestSupport
         MultiPartRunViewModel(workout: workout, clock: clock, countdown: 0, onFinished: { box.records.append($0) })
     }
 
+    @Test func shortSessionShowsSummaryButIsNotSaved() {
+        let clock = TestClock()
+        let box = Box()
+        let model = makeModel(makeWorkout(), clock: clock, box: box)
+        model.start()
+        clock.advance(by: 2)
+        model.current.refresh()
+        model.stopEarly()
+        #expect(model.record != nil)   // le récap s'affiche
+        #expect(box.records.isEmpty)   // mais pas dans l'historique (< 5 s)
+    }
+
     @Test func chainsAmrapRestAmrapThenReportsOneSession() {
         let clock = TestClock()
         let box = Box()
