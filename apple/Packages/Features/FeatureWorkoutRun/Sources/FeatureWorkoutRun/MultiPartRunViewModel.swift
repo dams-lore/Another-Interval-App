@@ -91,7 +91,7 @@ public final class MultiPartRunViewModel {
         allHRSamples += current.hrSamples.map { HRSample(t: $0.t + totalElapsed, bpm: $0.bpm) }
         let offset = totalElapsed
         let index = partIndex
-        allBlocks += current.blocks.map { BlockResult(title: $0.title, partIndex: index, start: $0.start + offset, end: $0.end + offset, isRest: $0.isRest) }
+        allBlocks += current.blocks.map { BlockResult(title: $0.title, partIndex: index, start: $0.start + offset, end: $0.end + offset, isRest: $0.isRest, items: $0.items) }
         totalElapsed += elapsed
         // Seuls les tours des parties qui comptent des tours (pas le repos) s'additionnent.
         if !workout.parts[partIndex].isRest { totalRounds += rounds }

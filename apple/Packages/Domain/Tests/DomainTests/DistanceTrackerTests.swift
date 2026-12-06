@@ -81,6 +81,33 @@ import Testing
         #expect(decoded.blockResults.isEmpty)
     }
 
+    @Test func movementTotalsAddUpQuantitiesAndTimeOfSingleMovementBlocks() {
+        let row = BlockItem(movement: "Row", meters: 250)
+        let wall = BlockItem(movement: "Wall Ball", reps: 150)
+        let blocks = [
+            BlockResult(title: "250 m Row", start: 0, end: 60, items: [row]),
+            BlockResult(title: "Repos", start: 60, end: 90, isRest: true),
+            BlockResult(title: "250 m Row", start: 90, end: 140, items: [row]),
+            BlockResult(title: "150 Wall Ball", start: 140, end: 400, items: [wall]),
+            BlockResult(title: "Tour 1", start: 400, end: 500, items: [row, wall]),
+        ]
+        let totals = blocks.movementSummaries
+        #expect(totals.map(\.movement) == ["Row", "Wall Ball"])
+        #expect(totals[0].occurrences == 3)
+        #expect(totals[0].meters == 750)
+        #expect(totals[0].duration == 110)   // le bloc mixte n'est pas compté dans le temps
+        #expect(totals[1].reps == 300)
+        #expect(totals[1].duration == 260)
+    }
+
+    @Test func oldBlocksDecodeWithoutItems() throws {
+        let block = BlockResult(title: "X", start: 0, end: 5, items: [BlockItem(movement: "Row", meters: 10)])
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(block)) as! [String: Any]
+        json.removeValue(forKey: "items")
+        let decoded = try JSONDecoder().decode(BlockResult.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(decoded.items.isEmpty)
+    }
+
     @Test func blocksRoundTrip() throws {
         let block = BlockResult(title: "250 m Row", start: 0, end: 62)
         var record = SessionRecord(workout: Workout(name: "A", format: .intervals, steps: [Step(type: .distance, movement: "Row", value: 250, unit: "m")]),

@@ -37,6 +37,7 @@ public struct SessionSummaryView: View {
                         statCard(record.workout.formatLabel, "Format")
                     }
                     heartRateSection
+                    if !record.blockResults.movementSummaries.isEmpty { movementCard }
                     if !record.blockResults.isEmpty { blockList }
                     ShareLink(item: Self.shareText(for: record)) {
                         Text("Copier le résultat")
@@ -77,6 +78,40 @@ public struct SessionSummaryView: View {
         } else {
             HeartRateEmptyCard()
         }
+    }
+
+    /// Totaux par mouvement (ex. Row, Wall Ball) : quantité prévue cumulée et temps quand il est mesurable.
+    private var movementCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("PAR MOUVEMENT")
+                .font(.system(size: 12, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textSecondary)
+            ForEach(record.blockResults.movementSummaries) { total in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(total.movement)
+                            .font(.system(size: 17, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                        Spacer()
+                        Text("× \(total.occurrences)")
+                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(DS.Colors.textSecondary)
+                    }
+                    Text(Self.totalParts(total).joined(separator: " · "))
+                        .font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.Colors.textPrimary)
+                }
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: 28))
+        .overlay(RoundedRectangle(cornerRadius: 28).stroke(DS.Colors.glassBorder, lineWidth: 1))
+    }
+
+    static func totalParts(_ total: MovementSummary) -> [String] {
+        var parts: [String] = []
+        if let d = total.duration { parts.append(RunFormat.short(d)) }
+        if let r = total.reps { parts.append("\(r) reps") }
+        if let m = total.meters { parts.append("\(Int(m.rounded())) m") }
+        if let c = total.calories { parts.append("\(c) cal") }
+        return parts.isEmpty ? ["—"] : parts
     }
 
     private var blockList: some View {
@@ -135,6 +170,9 @@ public struct SessionSummaryView: View {
     static func shareText(for record: SessionRecord) -> String {
         var lines = ["\(record.workout.name) — \(RunFormat.elapsed(record.duration))"]
         if record.blockResults.isEmpty, record.roundsCompleted > 0 { lines.append("\(record.roundsCompleted) tours") }
+        for total in record.blockResults.movementSummaries {
+            lines.append("▸ \(total.movement) × \(total.occurrences) : \(totalParts(total).joined(separator: " · "))")
+        }
         for block in record.blockResults {
             lines.append("• \(block.title) : \(RunFormat.elapsed(block.duration))")
         }

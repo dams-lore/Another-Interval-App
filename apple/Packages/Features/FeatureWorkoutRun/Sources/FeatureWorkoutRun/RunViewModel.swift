@@ -28,7 +28,7 @@ public final class RunViewModel {
     private var lastHRSampleTime: TimeInterval = -.infinity
     /// Blocs terminés de cette partie (`start` / `end` en secondes depuis le départ du chrono).
     public private(set) var blocks: [BlockResult] = []
-    private var openBlock: (key: Int, title: String, isRest: Bool, start: TimeInterval)?
+    private var openBlock: (key: Int, title: String, isRest: Bool, items: [BlockItem], start: TimeInterval)?
     private var tracker = DistanceTracker()
     private var trackedBlock = -1
     private var lastSampleT: TimeInterval?
@@ -140,16 +140,17 @@ public final class RunViewModel {
         isCyclic ? state.roundIndex * max(1, configuration.cycle.count) + state.blockIndex : state.roundsCompleted
     }
 
-    private func blockInfo(for key: Int) -> (title: String, isRest: Bool) {
+    private func blockInfo(for key: Int) -> (title: String, isRest: Bool, items: [BlockItem]) {
+        let all = workout.steps.filter { !$0.isRest }.map { BlockItem(step: $0) }
         if isCyclic, !workout.steps.isEmpty {
             let step = workout.steps[key % workout.steps.count]
-            if configuration.format == .emom { return ("Intervalle \(key / max(1, workout.steps.count) + 1)", false) }
-            return (StepFormat.line(for: step, includeNotes: false), step.isRest)
+            if configuration.format == .emom { return ("Intervalle \(key / max(1, workout.steps.count) + 1)", false, all) }
+            return (StepFormat.line(for: step, includeNotes: false), step.isRest, step.isRest ? [] : [BlockItem(step: step)])
         }
         if configuration.format == .forTime, (workout.rounds ?? 1) <= 1 {
-            return (workout.steps.map { StepFormat.line(for: $0, includeNotes: false) }.joined(separator: " · "), false)
+            return (workout.steps.map { StepFormat.line(for: $0, includeNotes: false) }.joined(separator: " · "), false, all)
         }
-        return ("Tour \(key + 1)", false)
+        return ("Tour \(key + 1)", false, all)
     }
 
     /// Ferme le bloc précédent quand on passe au suivant (ou à la fin) et ouvre le nouveau.
@@ -159,13 +160,13 @@ public final class RunViewModel {
         let key = blockKey
         if let open = openBlock, open.key != key || state.phase == .finished {
             if now - open.start >= 0.5 {
-                blocks.append(BlockResult(title: open.title, start: open.start, end: now, isRest: open.isRest))
+                blocks.append(BlockResult(title: open.title, start: open.start, end: now, isRest: open.isRest, items: open.items))
             }
             openBlock = nil
         }
         if openBlock == nil, state.phase == .running {
             let info = blockInfo(for: key)
-            openBlock = (key, info.title, info.isRest, now)
+            openBlock = (key, info.title, info.isRest, info.items, now)
         }
     }
 
