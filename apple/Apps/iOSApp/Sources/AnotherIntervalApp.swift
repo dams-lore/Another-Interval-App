@@ -311,14 +311,19 @@ struct RunHost: View {
         if isEveryX {
             EveryXView(model: everyModel, onClose: onClose)
         } else if let runModel {
-            RunView(
-                viewModel: runModel.current,
-                partLabel: runModel.partLabel,
-                onStart: { runModel.start() },
-                onStop: { runModel.stopEarly() },
-                onClose: onClose
-            )
-            .id(runModel.partIndex)
+            if let record = runModel.record {
+                // Récap de fin pour toutes les séances (fin normale ou arrêt avec Stop).
+                SessionSummaryView(record: record, onClose: onClose)
+            } else {
+                RunView(
+                    viewModel: runModel.current,
+                    partLabel: runModel.partLabel,
+                    onStart: { runModel.start() },
+                    onStop: { runModel.stopEarly() },
+                    onClose: onClose
+                )
+                .id(runModel.partIndex)
+            }
         } else {
             // Même écran avant départ pour tous les formats (comme les Every X).
             WorkoutSetupView(

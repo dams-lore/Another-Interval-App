@@ -24,6 +24,9 @@ public final class MultiPartRunViewModel {
     private let location: (any LocationSource)?
     private let heartRate: (any HeartRateSource)?
     private var allHRSamples: [HRSample] = []
+    private var allBlocks: [BlockResult] = []
+    /// Résultat de la séance, disponible dès qu'elle est terminée (fin normale ou arrêt) et assez longue pour compter.
+    public private(set) var record: SessionRecord?
 
     public init(
         workout: Workout,
@@ -86,6 +89,9 @@ public final class MultiPartRunViewModel {
         guard !isFinished else { return }
         // La FC de cette partie est décalée du temps déjà écoulé : une seule courbe pour toute la séance.
         allHRSamples += current.hrSamples.map { HRSample(t: $0.t + totalElapsed, bpm: $0.bpm) }
+        let offset = totalElapsed
+        let index = partIndex
+        allBlocks += current.blocks.map { BlockResult(title: $0.title, partIndex: index, start: $0.start + offset, end: $0.end + offset, isRest: $0.isRest) }
         totalElapsed += elapsed
         // Seuls les tours des parties qui comptent des tours (pas le repos) s'additionnent.
         if !workout.parts[partIndex].isRest { totalRounds += rounds }
@@ -105,6 +111,9 @@ public final class MultiPartRunViewModel {
         isFinished = true
         guard !reported, let startedAt, totalElapsed >= 5 else { return }
         reported = true
-        onFinished?(SessionRecord(workout: workout, startedAt: startedAt, duration: totalElapsed, roundsCompleted: totalRounds, hrSamples: allHRSamples))
+        let result = SessionRecord(workout: workout, startedAt: startedAt, duration: totalElapsed, roundsCompleted: totalRounds,
+                                   hrSamples: allHRSamples, blockResults: allBlocks)
+        record = result
+        onFinished?(result)
     }
 }

@@ -31,6 +31,8 @@ public struct LocationSample: Sendable, Equatable {
 public struct DistanceTracker: Sendable {
     public static let maxAccuracy = 30.0
     public static let maxSpeedMS = 12.0
+    /// En dessous (≈ 2,9 km/h), c'est de la dérive GPS à l'arrêt : on n'ajoute pas de distance.
+    public static let minSpeedMS = 0.8
     /// Fenêtre de lissage de la vitesse instantanée (secondes).
     public static let speedWindow: TimeInterval = 10
 
@@ -49,7 +51,7 @@ public struct DistanceTracker: Sendable {
         // Saut aberrant : on garde le point précédent comme référence.
         guard d / dt <= Self.maxSpeedMS else { return }
         last = sample
-        distanceMeters += d
+        if d / dt >= Self.minSpeedMS { distanceMeters += d }
         window.append((sample.t, distanceMeters))
         window.removeAll { sample.t - $0.t > Self.speedWindow }
     }

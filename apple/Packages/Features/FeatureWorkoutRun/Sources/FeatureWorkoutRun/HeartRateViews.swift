@@ -124,8 +124,12 @@ struct HeartRateCard: View {
     let interval: TimeInterval
     /// Set sélectionné (index) ou `nil` pour toute la séance.
     let selectedSet: Int?
+    /// Plage de temps mise en avant (un bloc touché dans « Bloc par bloc ») : prioritaire sur `selectedSet`.
+    var highlightRange: ClosedRange<TimeInterval>?
+    var highlightLabel: String?
 
     private var range: ClosedRange<TimeInterval>? {
+        if let highlightRange { return highlightRange }
         guard let selectedSet else { return nil }
         return (Double(selectedSet) * interval)...(Double(selectedSet + 1) * interval)
     }
@@ -141,14 +145,14 @@ struct HeartRateCard: View {
                 Text("FRÉQUENCE CARDIAQUE")
                     .font(.system(size: 14, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textSecondary)
                 Spacer()
-                Text(selectedSet.map { "SET \($0 + 1)" } ?? "SÉANCE ENTIÈRE")
+                Text(highlightLabel ?? selectedSet.map { "SET \($0 + 1)" } ?? "SÉANCE ENTIÈRE")
                     .font(.system(size: 12, weight: .bold)).foregroundStyle(DS.Colors.accentPurple)
             }
             if let stats {
                 Text("moy. \(stats.average) bpm · max \(stats.maximum)")
                     .font(.system(size: 22, weight: .heavy)).foregroundStyle(DS.Colors.textPrimary)
             } else {
-                Text("Pas de mesure sur ce set.")
+                Text("Pas de mesure sur ce bloc.")
                     .font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
             }
             Chart {
@@ -175,22 +179,5 @@ struct HeartRateCard: View {
         .padding(18)
         .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: 28))
         .overlay(RoundedRectangle(cornerRadius: 28).stroke(DS.Colors.glassBorder, lineWidth: 1))
-    }
-}
-
-/// Courbe de FC d'une séance terminée (tous formats) ; l'emplacement reste réservé sans capteur.
-public struct SessionHeartRateView: View {
-    let samples: [HRSample]
-
-    public init(samples: [HRSample]) {
-        self.samples = samples
-    }
-
-    public var body: some View {
-        if samples.count >= 2 {
-            HeartRateCard(samples: samples, interval: 60, selectedSet: nil)
-        } else {
-            HeartRateEmptyCard()
-        }
     }
 }

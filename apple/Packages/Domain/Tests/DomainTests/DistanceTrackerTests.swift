@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import Domain
 
@@ -41,6 +42,20 @@ import Testing
         #expect(tracker.currentSpeedKmh == nil)
     }
 
+    @Test func ignoresGPSDriftWhenStationary() {
+        var tracker = DistanceTracker()
+        for i in 0...20 { tracker.add(sample(Double(i), lat: 48 + Double(i % 2) * 0.000005)) } // ≈ 0,5 m de bruit
+        #expect(tracker.distanceMeters == 0)
+        #expect((tracker.currentSpeedKmh ?? 0) < 0.5)
+    }
+
+    @Test func detectsRunLikeMovements() {
+        #expect(Step(type: .distance, movement: "Run", value: 400).isRunLike)
+        #expect(Step(type: .distance, movement: "Course à pied", value: 400).isRunLike)
+        #expect(!Step(type: .distance, movement: "Row", value: 250).isRunLike)
+        #expect(!Step(type: .distance, movement: "SkiErg", value: 500).isRunLike)
+    }
+
     @Test func resetClears() {
         var tracker = DistanceTracker()
         tracker.add(sample(0, lat: 48)); tracker.add(sample(5, lat: 48.0002))
@@ -52,5 +67,28 @@ import Testing
         #expect(PaceFormat.pace(secondsPerKm: 270) == "4:30")
         #expect(PaceFormat.pace(secondsPerKm: 0) == "--:--")
         #expect(PaceFormat.speed(kmh: 14.23) == "14,2")
+    }
+}
+
+@Suite struct BlockResultTests {
+    @Test func oldRecordsDecodeWithoutBlocks() throws {
+        let record = SessionRecord(workout: Workout(name: "A", format: .forTime, steps: [Step(type: .reps, movement: "Squat", value: 5)]),
+                                   startedAt: Date(timeIntervalSince1970: 0), duration: 10)
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(record)) as! [String: Any]
+        json.removeValue(forKey: "blockResults")
+        let data = try JSONSerialization.data(withJSONObject: json)
+        let decoded = try JSONDecoder().decode(SessionRecord.self, from: data)
+        #expect(decoded.blockResults.isEmpty)
+    }
+
+    @Test func blocksRoundTrip() throws {
+        let block = BlockResult(title: "250 m Row", start: 0, end: 62)
+        var record = SessionRecord(workout: Workout(name: "A", format: .intervals, steps: [Step(type: .distance, movement: "Row", value: 250, unit: "m")]),
+                                   startedAt: Date(timeIntervalSince1970: 0), duration: 62)
+        record.blockResults = [block]
+        let decoded = try JSONDecoder().decode(SessionRecord.self, from: JSONEncoder().encode(record))
+        #expect(decoded.blockResults == [block])
+        #expect(block.duration == 62)
+        #expect(block.range == 0...62)
     }
 }

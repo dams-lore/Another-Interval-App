@@ -12,6 +12,8 @@ public struct SessionRecord: Sendable, Codable, Equatable, Identifiable {
     public var setResults: [SetResult]
     /// Fréquence cardiaque pendant la séance (vide si aucun capteur n'était connecté).
     public var hrSamples: [HRSample]
+    /// Blocs effectués, dans l'ordre (vide pour les anciennes séances et les Every X, qui ont `setResults`).
+    public var blockResults: [BlockResult]
 
     public init(
         id: UUID = UUID(),
@@ -20,7 +22,8 @@ public struct SessionRecord: Sendable, Codable, Equatable, Identifiable {
         duration: TimeInterval,
         roundsCompleted: Int = 0,
         setResults: [SetResult] = [],
-        hrSamples: [HRSample] = []
+        hrSamples: [HRSample] = [],
+        blockResults: [BlockResult] = []
     ) {
         self.id = id
         self.workout = workout
@@ -29,10 +32,11 @@ public struct SessionRecord: Sendable, Codable, Equatable, Identifiable {
         self.roundsCompleted = roundsCompleted
         self.setResults = setResults
         self.hrSamples = hrSamples
+        self.blockResults = blockResults
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, workout, startedAt, duration, roundsCompleted, setResults, hrSamples
+        case id, workout, startedAt, duration, roundsCompleted, setResults, hrSamples, blockResults
     }
 
     /// Les anciennes sessions (sans FC) restent lisibles : les champs ajoutés plus tard sont facultatifs.
@@ -45,6 +49,7 @@ public struct SessionRecord: Sendable, Codable, Equatable, Identifiable {
         roundsCompleted = try container.decodeIfPresent(Int.self, forKey: .roundsCompleted) ?? 0
         setResults = try container.decodeIfPresent([SetResult].self, forKey: .setResults) ?? []
         hrSamples = try container.decodeIfPresent([HRSample].self, forKey: .hrSamples) ?? []
+        blockResults = try container.decodeIfPresent([BlockResult].self, forKey: .blockResults) ?? []
     }
 
     public var completedSets: Int { setResults.filter(\.isCompleted).count }

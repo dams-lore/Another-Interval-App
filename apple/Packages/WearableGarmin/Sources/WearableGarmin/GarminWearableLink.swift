@@ -13,7 +13,7 @@ public final class GarminWearableLink: WearableLink {
 
     /// Texte affiché sur la ligne « Watch ».
     public var statusText: String {
-        if isConnected { return deviceName ?? "Watch connectée" }
+        if isConnected { return deviceName.map { "Connectée · \($0)" } ?? "Connectée" }
         return deviceName.map { "\($0) · non connectée" } ?? "Connecter"
     }
 

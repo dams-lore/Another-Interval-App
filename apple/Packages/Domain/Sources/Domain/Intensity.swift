@@ -101,6 +101,12 @@ public struct RunnerProfile: Sendable, Codable, Equatable {
 }
 
 public extension Step {
+    /// Vrai pour un bloc qui se court à l'extérieur (le GPS a un sens) ; faux pour un rameur, un ski, un vélo, un carry…
+    var isRunLike: Bool {
+        let name = movement.lowercased()
+        return ["run", "course", "footing", "jog", "trail", "marche", "walk", "sprint"].contains { name.contains($0) }
+    }
+
     /// Distance en mètres si le bloc est une distance (m, km, mi).
     var distanceMeters: Double? {
         guard type == .distance, value > 0 else { return nil }
