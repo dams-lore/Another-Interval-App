@@ -10,11 +10,17 @@ public struct SessionSummaryView: View {
     let onClose: () -> Void
 
     @State private var selectedBlock: UUID?
+    @State private var selectedMovement: String?
 
     public init(record: SessionRecord, onRedo: (() -> Void)? = nil, onClose: @escaping () -> Void) {
         self.record = record
         self.onRedo = onRedo
         self.onClose = onClose
+    }
+
+    private var highlightLabel: String? {
+        if let selectedMovement { return selectedMovement.uppercased() }
+        return selected?.title.uppercased()
     }
 
     private var selected: BlockResult? { record.blockResults.first { $0.id == selectedBlock } }
@@ -73,7 +79,8 @@ public struct SessionSummaryView: View {
         if record.hrSamples.count >= 2 {
             HeartRateCard(
                 samples: record.hrSamples, interval: 60, selectedSet: nil,
-                highlightRange: selected?.range, highlightLabel: selected?.title.uppercased()
+                highlightRange: selected?.range, highlightLabel: highlightLabel,
+                highlightRanges: selectedMovement.map { record.blockResults.ranges(forMovement: $0) } ?? []
             )
         } else {
             HeartRateEmptyCard()
@@ -86,6 +93,10 @@ public struct SessionSummaryView: View {
             Text("PAR MOUVEMENT")
                 .font(.system(size: 12, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textSecondary)
             ForEach(record.blockResults.movementSummaries) { total in
+                Button {
+                    selectedBlock = nil
+                    selectedMovement = (selectedMovement == total.movement) ? nil : total.movement
+                } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text(total.movement)
@@ -97,6 +108,12 @@ public struct SessionSummaryView: View {
                     Text(Self.totalParts(total).joined(separator: " · "))
                         .font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.Colors.textPrimary)
                 }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(RoundedRectangle(cornerRadius: 14)
+                    .stroke(DS.Colors.accentPurple, lineWidth: selectedMovement == total.movement ? 2 : 0))
+                }
+                .buttonStyle(.plain)
             }
         }
         .padding(20)
@@ -121,6 +138,7 @@ public struct SessionSummaryView: View {
                 .font(.system(size: 12, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textSecondary)
             ForEach(record.blockResults) { block in
                 Button {
+                    selectedMovement = nil
                     selectedBlock = (selectedBlock == block.id) ? nil : block.id
                 } label: {
                     VStack(alignment: .leading, spacing: 6) {

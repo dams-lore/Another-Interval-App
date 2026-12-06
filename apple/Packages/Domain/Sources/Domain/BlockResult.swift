@@ -102,3 +102,10 @@ extension Array where Element == BlockResult {
         return order.compactMap { map[$0] }
     }
 }
+
+extension Array where Element == BlockResult {
+    /// Plages de temps où le mouvement a été fait (pour les mettre en avant sur la courbe de FC).
+    public func ranges(forMovement movement: String) -> [ClosedRange<TimeInterval>] {
+        filter { !$0.isRest && $0.items.contains { $0.movement == movement } }.map(\.range)
+    }
+}

@@ -127,16 +127,20 @@ struct HeartRateCard: View {
     /// Plage de temps mise en avant (un bloc touché dans « Bloc par bloc ») : prioritaire sur `selectedSet`.
     var highlightRange: ClosedRange<TimeInterval>?
     var highlightLabel: String?
+    /// Plusieurs plages mises en avant (un mouvement touché dans « Par mouvement ») : prioritaires sur les autres.
+    var highlightRanges: [ClosedRange<TimeInterval>] = []
 
-    private var range: ClosedRange<TimeInterval>? {
-        if let highlightRange { return highlightRange }
-        guard let selectedSet else { return nil }
-        return (Double(selectedSet) * interval)...(Double(selectedSet + 1) * interval)
+    private var ranges: [ClosedRange<TimeInterval>] {
+        if !highlightRanges.isEmpty { return highlightRanges }
+        if let highlightRange { return [highlightRange] }
+        guard let selectedSet else { return [] }
+        return [(Double(selectedSet) * interval)...(Double(selectedSet + 1) * interval)]
     }
 
     private var stats: HeartRateStats? {
-        if let range { return HeartRateStats(samples: samples, from: range.lowerBound, to: range.upperBound) }
-        return HeartRateStats(samples: samples)
+        let ranges = ranges
+        if ranges.isEmpty { return HeartRateStats(samples: samples) }
+        return HeartRateStats(samples: samples.filter { sample in ranges.contains { sample.t >= $0.lowerBound && sample.t <= $0.upperBound } })
     }
 
     var body: some View {
@@ -156,7 +160,7 @@ struct HeartRateCard: View {
                     .font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
             }
             Chart {
-                if let range {
+                ForEach(Array(ranges.enumerated()), id: \.offset) { _, range in
                     RectangleMark(xStart: .value("Début", range.lowerBound), xEnd: .value("Fin", range.upperBound))
                         .foregroundStyle(DS.Colors.accentPurple.opacity(0.18))
                 }
