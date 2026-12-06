@@ -48,3 +48,8 @@
 - Premier lancement sur l'iPhone : message « Développeur non approuvé » → Réglages > Général > VPN et gestion de l'appareil > App de développeur > Faire confiance (iPhone connecté à Internet).
 - Windows → Mac : tout passe par **GitHub** (commit + push d'une branche depuis Windows, pull sur le Mac). Les secrets (`.env`, clé développeur Garmin `*.der` / `*.pem`) ne passent **jamais** par git : copie manuelle (clé USB ou stockage privé), seulement si nécessaire.
 - SDK TelemetryDeck : **copie locale** dans `apple/Packages/ThirdParty/TelemetryDeck` (MIT, v2.14.2). Le SDK d'origine déclare iOS 12 ; les Xcode récents refusent son module de ressources (« deployment target is set to 12.0, but the range of supported versions is 13.0 to … »), que l'intégration soit faite par Tuist (`.external`, `PackageSettings(baseSettings:)` insuffisant) ou par Xcode (`.remote`). Seul `Package.swift` est modifié (plateformes iOS 18). La CI (Xcode plus ancien) ne voyait pas ce défaut.
+
+## Récap de fin de séance — figé (demande de Dams, ne plus modifier sans demande explicite)
+- Ordre : titre « … TERMINÉE », durée, 3 cartes (Temps total / Blocs / Format), courbe FC (toucher un bloc l'illumine), **PAR MOUVEMENT** (totaux : Row, Wall Ball… avec quantité et temps), **BLOC PAR BLOC**, « Copier le résultat », Redo.
+- Every X : Meilleur set / Pire set / Écart, temps de travail, courbe FC, PAR MOUVEMENT, SET PAR SET.
+- Ne pas retirer ni réordonner ces sections ; toute évolution (zones FC…) s'ajoute sans rien supprimer.
