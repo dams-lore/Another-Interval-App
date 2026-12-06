@@ -3,7 +3,7 @@ import Testing
 import Domain
 @testable import FeatureWorkoutRun
 
-@Suite struct SessionSummaryTests {
+@MainActor @Suite struct SessionSummaryTests {
     private func record() -> SessionRecord {
         SessionRecord(
             workout: Workout(name: "WOD", format: .intervals, steps: [Step(type: .distance, movement: "Row", value: 250, unit: "m")]),
