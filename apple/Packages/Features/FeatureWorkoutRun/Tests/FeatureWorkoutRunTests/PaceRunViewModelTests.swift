@@ -139,7 +139,7 @@ import TestSupport
         let record = run(workout, advance: [31, 11, 31, 5])
         let blocks = record?.blockResults ?? []
         #expect(blocks.count >= 3)
-        #expect(blocks.first?.title == "30 s Run")
+        #expect(blocks.first?.title == "30 Run")
         #expect(blocks.contains { $0.isRest })
         #expect(blocks.map(\.start) == blocks.map(\.start).sorted())
     }
