@@ -100,6 +100,28 @@ import Testing
         #expect(totals[1].duration == 260)
     }
 
+    @Test func movementRangesCoverEveryBlockOfTheMovement() {
+        let row = BlockItem(movement: "Row", meters: 250)
+        let blocks = [
+            BlockResult(title: "250 m Row", start: 0, end: 60, items: [row]),
+            BlockResult(title: "Repos", start: 60, end: 90, isRest: true),
+            BlockResult(title: "250 m Row", start: 90, end: 140, items: [row]),
+            BlockResult(title: "150 Wall Ball", start: 140, end: 400, items: [BlockItem(movement: "Wall Ball", reps: 150)]),
+        ]
+        #expect(blocks.ranges(forMovement: "Row") == [0...60, 90...140])
+        #expect(blocks.ranges(forMovement: "Wall Ball") == [140...400])
+    }
+
+    @Test func everyXMovementRangesFollowSetStartsAndSplits() {
+        let sets = [
+            SetResult(setIndex: 0, splits: [StepSplit(stepIndex: 0, movement: "Row", duration: 100), StepSplit(stepIndex: 1, movement: "Burpees", duration: 50)], completionTime: 150, interval: 300),
+            SetResult(setIndex: 1, splits: [StepSplit(stepIndex: 0, movement: "Row", duration: 90)], completionTime: nil, interval: 300),
+        ]
+        let summary = EveryXSummary(results: sets, totalSets: 2)
+        #expect(summary.ranges(forMovement: "Row") == [0...100, 300...390])
+        #expect(summary.ranges(forMovement: "Burpees") == [100...150])
+    }
+
     @Test func oldBlocksDecodeWithoutItems() throws {
         let block = BlockResult(title: "X", start: 0, end: 5, items: [BlockItem(movement: "Row", meters: 10)])
         var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(block)) as! [String: Any]
