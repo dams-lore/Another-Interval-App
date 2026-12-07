@@ -69,7 +69,13 @@ public enum WorkoutImportMapper {
                 intensity = Intensity(reference: reference, percent: percent)
             }
             let restRule: RestRule? = step.restFactor.flatMap { $0 > 0 ? RestRule.proportional(factor: $0) : nil }
-            return Step(type: type, movement: step.movement, value: value, unit: unit, weight: step.weight, notes: step.notes, intensity: intensity, restRule: restRule)
+            return Step(
+                type: type, movement: step.movement, value: value, unit: unit, weight: step.weight, notes: step.notes,
+                intensity: intensity, restRule: restRule,
+                startOffset: step.startSeconds.flatMap { $0 > 0 ? $0 : nil },
+                progression: step.progression.flatMap { $0 != 0 ? $0 : nil },
+                alternateValue: step.altValue.flatMap { $0 > 0 ? $0 : nil }
+            )
         }
 
         let title = dto.title?.trimmingCharacters(in: .whitespacesAndNewlines)

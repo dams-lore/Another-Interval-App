@@ -60,6 +60,20 @@ import TestSupport
         #expect(workout.steps.count == 2)
     }
 
+    @Test func mapsProgressiveOpenEndedEveryX() throws {
+        let dto = WorkoutImportDTO(name: "Dark Zone", format: "emom", rounds: nil, intervalSeconds: 300, steps: [
+            .init(type: "reps", movement: "Row", value: 42, unit: "cal", startSeconds: 0, progression: 2, altValue: 30),
+            .init(type: "reps", movement: "Burpees", value: 20, startSeconds: 180, progression: 2),
+        ])
+        let workout = try WorkoutImportMapper.workout(from: dto, defaultName: "WOD", now: Date(timeIntervalSince1970: 0))
+        try workout.validate()
+        #expect(workout.isOpenEnded)
+        #expect(workout.steps[0].alternateValue == 30)
+        #expect(workout.steps[0].progression == 2)
+        #expect(workout.steps[1].startOffset == 180)
+        #expect(workout.steps[1].alternateValue == nil)
+    }
+
     @Test func untimedIntervalsAreValid() throws {
         let dto = WorkoutImportDTO(name: "Chipper", format: "intervals", rounds: 5, steps: [
             .init(type: "distance", movement: "Run", value: 400, unit: "m"),

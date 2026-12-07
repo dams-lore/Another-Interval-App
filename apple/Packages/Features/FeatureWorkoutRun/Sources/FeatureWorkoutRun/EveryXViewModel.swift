@@ -31,6 +31,22 @@ public enum SetBadge: Sendable, Equatable {
     case todo, current, done, notFinished
 }
 
+/// Set non fini à temps dans un Every X « jusqu'à l'échec » : on demande à l'athlète ce qu'il a fait.
+public struct FailurePrompt: Sendable, Equatable {
+    public let setIndex: Int
+    public let stepIndex: Int
+    public let movement: String
+    public let target: Double
+    public let unit: String?
+
+    /// « Combien de cal Row as-tu faites ? (objectif 44) »
+    public var question: String {
+        let amount = target == target.rounded() ? String(Int(target)) : String(target)
+        let what = (unit == nil || unit == "reps") ? movement : "\(unit!) \(movement)"
+        return "Combien de \(what) as-tu faites ? (objectif \(amount))"
+    }
+}
+
 /// ViewModel du parcours « Every X × N » : un set part toutes les X minutes ; dans chaque set,
 /// l'athlète enchaîne les étapes et les valide au tap. Le temps vient du `TimerEngine`
 /// (intervalles), le suivi des étapes et des splits est fait ici.
@@ -53,6 +69,13 @@ public final class EveryXViewModel {
     private var completionTime: TimeInterval?
     private var trackedSet = 0
     private var finalized = false
+    private var stepStarts: [TimeInterval] = []
+    private var currentSetRecorded = false
+    private var failureStopped = false
+    /// Every X sans limite : set non fini, chrono en pause en attendant la réponse de l'athlète.
+    public private(set) var pendingFailure: FailurePrompt?
+    /// Départ alternatif choisi avant le départ (ex. 30 cal au lieu de 42).
+    public var useAlternateStart = false
 
     private var engine: TimerEngine?
     private var detector = RunEventDetector()
@@ -108,11 +131,28 @@ public final class EveryXViewModel {
 
     // MARK: - Données de la séance
 
-    public var steps: [Step] { workout.steps }
+    /// Étapes du set en cours : valeurs de départ (ou alternatives) + progression × sets terminés.
+    public var steps: [Step] {
+        workout.steps.map { $0.resolved(forSet: trackedSet, useAlternate: useAlternateStart) }
+    }
+    public var isOpenEnded: Bool { workout.isOpenEnded }
+    /// Vrai si une étape propose un autre départ (ex. 42 / 30 cal).
+    public var hasAlternateStart: Bool { workout.steps.contains { $0.alternateValue != nil } }
+    /// Libellés des deux départs : « 42 cal » / « 30 cal ».
+    public var startChoiceLabels: (standard: String, alternate: String)? {
+        guard let step = workout.steps.first(where: { $0.alternateValue != nil }), let alternate = step.alternateValue else { return nil }
+        func label(_ v: Double) -> String {
+            let n = v == v.rounded() ? String(Int(v)) : String(v)
+            return (step.unit == nil || step.unit == "reps") ? n : "\(n) \(step.unit!)"
+        }
+        return (label(step.value), label(alternate))
+    }
+    /// « SET 3 / 6 » ou « SET 3 » quand il n'y a pas de limite.
+    public var setProgressText: String { isOpenEnded ? "SET \(setNumber)" : "SET \(setNumber) / \(setCount)" }
     public var setCount: Int { workout.setCount }
     public var interval: TimeInterval { workout.effectiveInterval }
     public var totalDuration: TimeInterval { interval * Double(setCount) }
-    public var stepLines: [String] { workout.recapLines }
+    public var stepLines: [String] { steps.map { StepFormat.line(for: $0, includeNotes: false) } }
 
     /// Remarque d'une étape (ex. « H/F : 20/16 »), affichée en petit sur le récap.
     public func stepNote(at index: Int) -> String? {
@@ -138,7 +178,11 @@ public final class EveryXViewModel {
 
     public func adjustStep(at index: Int, by delta: Double) {
         guard !hasStarted, workout.steps.indices.contains(index) else { return }
-        workout.steps[index].value = max(1, workout.steps[index].value + delta)
+        if useAlternateStart, let alternate = workout.steps[index].alternateValue {
+            workout.steps[index].alternateValue = max(1, alternate + delta)
+        } else {
+            workout.steps[index].value = max(1, workout.steps[index].value + delta)
+        }
     }
 
     public func adjustSets(by delta: Int) {
@@ -156,6 +200,7 @@ public final class EveryXViewModel {
     public func start() {
         guard !hasStarted else { return }
         saveWorkout()   // les modifications faites avant le départ sont conservées
+        stepStart = steps.first?.startOffset ?? 0
         var newEngine = TimerEngine(configuration: RunConfiguration(workout: workout, countdown: countdown))
         startedAt = clock.now()
         newEngine.start(at: clock.now())
@@ -229,13 +274,18 @@ public final class EveryXViewModel {
 
     /// Valide l'étape en cours ; la dernière étape termine le set.
     public func tap() {
-        guard hasStarted, state.phase == .running, completionTime == nil,
+        guard hasStarted, state.phase == .running, completionTime == nil, pendingFailure == nil, !isWaitingForStep,
               let setElapsed = state.blockElapsed, currentStepIndex < steps.count else { return }
         let step = steps[currentStepIndex]
         let metrics = ergApplies ? tracker.metrics(for: erg?.reading, at: setElapsed) : nil
         currentSplits.append(StepSplit(stepIndex: currentStepIndex, movement: step.movement, duration: setElapsed - stepStart, metrics: metrics))
+        stepStarts.append(stepStart)
         stepStart = setElapsed
         currentStepIndex += 1
+        // Fenêtre : l'étape suivante ne démarre qu'à son heure, même si on a fini plus tôt (le temps gagné est du repos).
+        if currentStepIndex < steps.count, let offset = steps[currentStepIndex].startOffset, offset > setElapsed {
+            stepStart = offset
+        }
         tracker.begin(with: liveReading, at: setElapsed)        // l'étape suivante repart de zéro
         if currentStepIndex >= steps.count {
             completionTime = setElapsed
@@ -247,11 +297,11 @@ public final class EveryXViewModel {
 
     /// « Annuler, set pas fini » : corrige un tap fait trop tôt et reprend la dernière étape.
     public func undoSetCompletion() {
-        guard completionTime != nil, state.phase != .finished else { return }
+        guard completionTime != nil || isWaitingForStep, state.phase != .finished, pendingFailure == nil else { return }
         completionTime = nil
         if let last = currentSplits.popLast() {
             currentStepIndex = last.stepIndex
-            stepStart -= last.duration
+            stepStart = stepStarts.popLast() ?? (stepStart - last.duration)
         }
         tracker.begin(with: liveReading, at: state.blockElapsed ?? stepStart)
     }
@@ -278,7 +328,20 @@ public final class EveryXViewModel {
 
     private func syncSet() {
         guard state.phase != .idle, state.phase != .countdown else { return }
+        if failureStopped {
+            if state.phase == .finished, !finalized {
+                finalized = true
+                reportResult()
+            }
+            return
+        }
+        if pendingFailure != nil { return }
         if state.roundIndex != trackedSet {
+            // Every X sans limite : le set n'est pas fini à temps → on s'arrête et on demande le score exact.
+            if workout.isOpenEnded, completionTime == nil, state.phase == .running {
+                beginFailure()
+                return
+            }
             // Un nouveau set démarre (automatiquement, même si le précédent n'est pas fini).
             finalizeCurrentSet()
             // Sets entièrement écoulés pendant que l'app était en arrière-plan : non finis.
@@ -288,7 +351,9 @@ public final class EveryXViewModel {
             trackedSet = state.roundIndex
             currentSplits = []
             currentStepIndex = 0
-            stepStart = 0
+            stepStarts = []
+            stepStart = steps.first?.startOffset ?? 0
+            currentSetRecorded = false
             completionTime = nil
             tracker.begin(with: liveReading, at: 0)
         }
@@ -412,8 +477,72 @@ public final class EveryXViewModel {
         onFinished?(record)
     }
 
-    private func finalizeCurrentSet() {
-        results.append(SetResult(setIndex: trackedSet, splits: currentSplits, completionTime: completionTime, interval: interval))
+    private func finalizeCurrentSet(partial: PartialScore? = nil) {
+        guard !currentSetRecorded else { return }
+        currentSetRecorded = true
+        results.append(SetResult(setIndex: trackedSet, splits: currentSplits, completionTime: completionTime, interval: interval, partial: partial))
+    }
+
+    // MARK: - Échec (Every X sans limite)
+
+    private func beginFailure() {
+        guard let current = steps[safe: currentStepIndex] else { return }
+        pendingFailure = FailurePrompt(setIndex: trackedSet, stepIndex: currentStepIndex, movement: current.movement, target: current.value, unit: current.unit)
+        if var engine {
+            engine.pause(at: clock.now())
+            self.engine = engine
+        }
+        state = engine?.state(at: clock.now()) ?? state
+        guidance?.play(.setDone)
+    }
+
+    /// L'athlète indique ce qu'il a fait de l'étape ratée : le set est noté non fini, la séance s'arrête.
+    public func resolveFailure(done: Double) {
+        guard let failure = pendingFailure, var engine else { return }
+        let partial = done > 0 ? PartialScore(movement: failure.movement, done: min(done, failure.target), target: failure.target, unit: failure.unit) : nil
+        finalizeCurrentSet(partial: partial)
+        pendingFailure = nil
+        failureStopped = true
+        engine.finish(at: clock.now())
+        self.engine = engine
+        refresh()
+    }
+
+    /// « J'avais fini, on continue » : le set est compté réussi à la limite de l'intervalle et la séance repart.
+    public func acknowledgeFinished() {
+        guard pendingFailure != nil, var engine else { return }
+        for index in currentStepIndex..<steps.count {
+            currentSplits.append(StepSplit(stepIndex: index, movement: steps[index].movement, duration: 0))
+        }
+        completionTime = interval
+        finalizeCurrentSet()
+        pendingFailure = nil
+        engine.resume(at: clock.now())
+        self.engine = engine
+        refresh()
+    }
+
+    /// Étape en attente de sa fenêtre (« Burpees à 3:00 ») : l'athlète est au repos.
+    public var isWaitingForStep: Bool {
+        guard hasStarted, state.phase == .running || state.phase == .paused, completionTime == nil,
+              currentStepIndex < steps.count, let elapsed = state.blockElapsed else { return false }
+        return (steps[currentStepIndex].startOffset ?? 0) > elapsed
+    }
+
+    /// Temps restant avant le début de la prochaine étape.
+    public var waitRemainingText: String {
+        guard currentStepIndex < steps.count else { return "0:00" }
+        return RunFormat.short(max(0, (steps[currentStepIndex].startOffset ?? 0) - (state.blockElapsed ?? 0)), roundingUp: true)
+    }
+
+    /// Gros chrono de l'écran de repos : attente de la fenêtre, sinon temps avant le prochain set.
+    public var restTimerText: String { isWaitingForStep ? waitRemainingText : windowRemainingText }
+
+    public var undoButtonTitle: String {
+        if isWaitingForStep, let last = currentSplits.last {
+            return "Annuler \(last.movement.split(separator: " ").first.map(String.init) ?? last.movement)"
+        }
+        return "Annuler, set pas fini"
     }
 
     // MARK: - Valeurs affichées
@@ -423,7 +552,7 @@ public final class EveryXViewModel {
     public var isPaused: Bool { state.phase == .paused }
 
     /// Set terminé, on attend le prochain : écran de repos.
-    public var isResting: Bool { completionTime != nil && !isFinished }
+    public var isResting: Bool { (completionTime != nil || isWaitingForStep) && !isFinished }
 
     public var setNumber: Int { min(state.roundIndex + 1, setCount) }
     public var stepNumber: Int { min(currentStepIndex + 1, max(1, steps.count)) }
@@ -444,7 +573,8 @@ public final class EveryXViewModel {
 
     /// Première étape du prochain set (écran de repos).
     public var nextStepTitle: String? {
-        guard state.roundIndex + 1 < setCount, let first = steps.first else { return nil }
+        if isWaitingForStep, let current = steps[safe: currentStepIndex] { return StepFormat.line(for: current, includeNotes: false) }
+        guard state.roundIndex + 1 < setCount, let first = workout.steps.first?.resolved(forSet: state.roundIndex + 1, useAlternate: useAlternateStart) else { return nil }
         return StepFormat.line(for: first, includeNotes: false)
     }
 
@@ -460,8 +590,11 @@ public final class EveryXViewModel {
         (0..<max(1, steps.count)).map { $0 < currentStepIndex }
     }
 
+    /// Nombre de pastilles : tous les sets, ou (sans limite) les sets faits + quelques à venir.
+    public var visibleSetCount: Int { isOpenEnded ? min(setCount, max(8, state.roundIndex + 2)) : setCount }
+
     public var badges: [SetBadge] {
-        (0..<setCount).map { index in
+        (0..<visibleSetCount).map { index in
             if let result = results.first(where: { $0.setIndex == index }) {
                 return result.isCompleted ? .done : .notFinished
             }
@@ -472,11 +605,15 @@ public final class EveryXViewModel {
 
     // MARK: - Récap de fin
 
-    public var summary: EveryXSummary { EveryXSummary(results: results.sorted { $0.setIndex < $1.setIndex }, totalSets: setCount) }
+    public var summary: EveryXSummary { EveryXSummary(results: results.sorted { $0.setIndex < $1.setIndex }, totalSets: isOpenEnded ? max(results.count, 1) : setCount) }
 
     /// Texte à copier : « Copier le résultat ».
     public var shareText: String { ResultText.share(workout: workout, summary: summary) }
 
     /// Phrase d'explication du récap de départ.
     public var explanationText: String { workout.everyXExplanation }
+}
+
+private extension Array {
+    subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
 }

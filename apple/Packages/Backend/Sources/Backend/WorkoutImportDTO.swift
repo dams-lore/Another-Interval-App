@@ -14,15 +14,27 @@ public struct WorkoutImportDTO: Codable, Sendable, Equatable {
         public var intensityPercent: Double?
         /// Repos égal au temps de travail précédent × ce facteur (1 = même temps).
         public var restFactor: Double?
+        /// Every X : seconde de l'intervalle où l'étape démarre (minutes 4-5 → 180).
+        public var startSeconds: Double?
+        /// Every X : valeur ajoutée à chaque set terminé.
+        public var progression: Double?
+        /// Every X : valeur de départ alternative (ex. 30 au lieu de 42).
+        public var altValue: Double?
 
         enum CodingKeys: String, CodingKey {
             case type, movement, value, unit, weight, notes
             case intensityReference = "intensity_reference"
             case intensityPercent = "intensity_percent"
             case restFactor = "rest_factor"
+            case startSeconds = "start_seconds"
+            case progression
+            case altValue = "alt_value"
         }
 
-        public init(type: String, movement: String, value: Double, unit: String? = nil, weight: Double? = nil, notes: String? = nil, intensityReference: String? = nil, intensityPercent: Double? = nil, restFactor: Double? = nil) {
+        public init(type: String, movement: String, value: Double, unit: String? = nil, weight: Double? = nil, notes: String? = nil, intensityReference: String? = nil, intensityPercent: Double? = nil, restFactor: Double? = nil, startSeconds: Double? = nil, progression: Double? = nil, altValue: Double? = nil) {
+            self.startSeconds = startSeconds
+            self.progression = progression
+            self.altValue = altValue
             self.intensityReference = intensityReference
             self.intensityPercent = intensityPercent
             self.restFactor = restFactor

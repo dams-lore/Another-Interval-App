@@ -54,7 +54,12 @@ Exemple 4 — « 5 x 5 min à 90 % de VMA, repos 2 min ».
 Exemple 2 — « Every 5:00 x 6 sets : 20 cal Row + 15 Burpees » (une seule partie).
 {"name":"Every 5:00","parts":[{"title":null,"format":"emom","cap_time":null,"rounds":6,"interval_seconds":300,"steps":[
   {"type":"reps","movement":"Row","value":20,"unit":"cal","weight":null,"notes":null},
-  {"type":"reps","movement":"Burpees","value":15,"unit":null,"weight":null,"notes":null}]}]}`;
+  {"type":"reps","movement":"Burpees","value":15,"unit":null,"weight":null,"notes":null}]}]}
+
+Exemple 3 — « EMOM as long as possible : min 1-2-3 : 42/30 cal Row ; min 4-5 : 20 Burpees ; ajoute 2 cal et 2 burpees à chaque set réussi » (Every 5:00 sans limite de sets, progressif).
+{"name":"Dark Zone Burpees And Row","parts":[{"title":null,"format":"emom","cap_time":null,"rounds":null,"interval_seconds":300,"steps":[
+  {"type":"reps","movement":"Row","value":42,"unit":"cal","weight":null,"notes":"H/F : 42/30 cal","start_seconds":0,"progression":2,"alt_value":30},
+  {"type":"reps","movement":"Burpees","value":20,"unit":null,"weight":null,"notes":null,"start_seconds":180,"progression":2,"alt_value":null}]}]}`;
 
 function prompt(today: string): string {
   return `Analyse cette image d'un workout fitness et extrais les informations. Réponds UNIQUEMENT avec un objet JSON valide, sans texte ni backticks, avec cette structure exacte:
@@ -77,7 +82,10 @@ function prompt(today: string): string {
           "notes": "infos supplémentaires si utile, sinon null",
           "intensity_reference": "vma" | "speed5k" | "speed10k" | "speed15k" | null,
           "intensity_percent": <pourcentage de la vitesse de référence (ex: 95), sinon null>,
-          "rest_factor": <repos = temps de travail du bloc précédent × ce facteur (1 = même temps), sinon null>
+          "rest_factor": <repos = temps de travail du bloc précédent × ce facteur (1 = même temps), sinon null>,
+          "start_seconds": <emom seulement : seconde de l'intervalle où ce bloc démarre (« minutes 4-5 » d'un Every 5:00 => 180), sinon null>,
+          "progression": <emom seulement : valeur ajoutée à ce bloc à chaque set réussi (« +2 cal / +2 burpees » => 2), sinon null>,
+          "alt_value": <emom seulement : valeur de départ alternative quand le tableau donne H/F ou RX/Scaled (ex: 42/30 => value 42, alt_value 30), sinon null>
         }
       ]
     }
@@ -91,7 +99,7 @@ Règles de découpage en parties (le plus important):
 Règles par format:
 - "for_time" : séquence à finir le plus vite possible
 - "amrap" : time cap avec objectif max de rounds / passages (« max de passages aux exercices et reps indiqués »)
-- "emom" pour « Every X:XX x N », « EMOM », « E2MOM », « every X minutes » : rounds = N, interval_seconds = durée de X en secondes (ex: « Every 5:00 x 6 sets » => rounds 6, interval_seconds 300). Les steps sont TOUT ce qu'il faut faire pendant UN intervalle, dans l'ordre
+- "emom" pour « Every X:XX x N », « EMOM », « E2MOM », « every X minutes » : rounds = N, interval_seconds = durée de X en secondes (ex: « Every 5:00 x 6 sets » => rounds 6, interval_seconds 300). Les steps sont TOUT ce qu'il faut faire pendant UN intervalle, dans l'ordre. Si le nombre de sets n'est PAS écrit (« as long as possible », « jusqu'à l'échec », « max de sets », « add X every set ») : rounds = null (la séance s'arrête au premier set raté) ; sinon rounds est TOUJOURS un nombre. Quand des minutes précises sont données (« min 1-2-3 » puis « min 4-5 » dans un Every 5:00), chaque step reçoit start_seconds (0 puis 180) ; la durée de chaque bloc n'est PAS fixée : le bloc suivant démarre à son heure même si le précédent est fini plus tôt
 - "intervals" : répétitions de work/rest/rounds
 Règles des steps:
 - Pour les reps: type="reps", pas d'unit

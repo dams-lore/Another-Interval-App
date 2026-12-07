@@ -63,8 +63,23 @@ struct EveryXSetupView: View {
                             .foregroundStyle(DS.Colors.textSecondary)
                         adjustRow("Intervalle", value: RunFormat.short(model.interval),
                                   minus: { model.adjustInterval(by: -30) }, plus: { model.adjustInterval(by: 30) })
-                        adjustRow("Sets", value: "\(model.setCount)",
-                                  minus: { model.adjustSets(by: -1) }, plus: { model.adjustSets(by: 1) })
+                        if model.isOpenEnded {
+                            HStack {
+                                Text("Sets").font(.system(size: 18, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                                Spacer()
+                                Text("jusqu'à l'échec").font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.Colors.textSecondary)
+                            }
+                        } else {
+                            adjustRow("Sets", value: "\(model.setCount)",
+                                      minus: { model.adjustSets(by: -1) }, plus: { model.adjustSets(by: 1) })
+                        }
+                        if let labels = model.startChoiceLabels {
+                            Picker("Départ", selection: Binding(get: { model.useAlternateStart }, set: { model.useAlternateStart = $0 })) {
+                                Text("Départ \(labels.standard)").tag(false)
+                                Text("Départ \(labels.alternate)").tag(true)
+                            }
+                            .pickerStyle(.segmented)
+                        }
                     }
 
                     card {
@@ -248,6 +263,7 @@ struct EveryXRunView: View {
     let onClose: () -> Void
 
     @State private var showErgPicker = false
+    @State private var failureDone = 0
 
     private var ergChipTitle: String {
         if let state = model.erg?.state, case .connected = state { return "Erg ●" }
@@ -279,6 +295,7 @@ struct EveryXRunView: View {
         // Taper n'importe où sur l'écran valide l'étape (les boutons gardent la priorité).
         .contentShape(Rectangle())
         .onTapGesture { model.tap() }
+        .overlay { if let failure = model.pendingFailure { failureOverlay(failure) } }
         .keepScreenAwake()
         .sheet(isPresented: $showErgPicker) {
             if let source = model.erg {
@@ -346,7 +363,7 @@ struct EveryXRunView: View {
 
     private func workContent(ink: Color) -> some View {
         VStack(spacing: 10) {
-            Text("SET \(model.setNumber) / \(model.setCount) · ÉTAPE \(model.stepNumber) / \(max(1, model.steps.count))")
+            Text("\(model.setProgressText) · ÉTAPE \(model.stepNumber) / \(max(1, model.steps.count))")
                 .font(.system(size: 20, weight: .heavy)).tracking(2).foregroundStyle(ink.opacity(0.55))
             // Ce qu'il faut faire (« 15 Burpees Over Row », « 12 cal Row ») : en très gros, lisible à bout de bras.
             Text(model.currentStepTitle)
@@ -376,11 +393,11 @@ struct EveryXRunView: View {
 
     private func restContent(ink: Color) -> some View {
         VStack(spacing: 10) {
-            Text("SET \(model.setNumber) / \(model.setCount) TENU")
+            Text(model.isWaitingForStep ? "\(model.setProgressText) · REPOS" : "\(model.setProgressText) TENU")
                 .font(.system(size: 20, weight: .heavy)).tracking(2).foregroundStyle(Color.white.opacity(0.55))
             Text("Repos")
                 .font(.system(size: 38, weight: .heavy)).foregroundStyle(ink)
-            bigTimer(model.windowRemainingText, ink: ink)
+            bigTimer(model.restTimerText, ink: ink)
             Text(restCaption)
                 .font(.system(size: 22, weight: .bold)).foregroundStyle(Color.white.opacity(0.55))
                 .multilineTextAlignment(.center)
@@ -389,7 +406,42 @@ struct EveryXRunView: View {
         .padding(.horizontal, 20)
     }
 
+    private func failureOverlay(_ failure: FailurePrompt) -> some View {
+        ZStack {
+            DS.Colors.accentError.ignoresSafeArea()
+            VStack(spacing: 20) {
+                Text("SET \(failure.setIndex + 1) NON FINI")
+                    .font(.system(size: 16, weight: .heavy)).tracking(3).foregroundStyle(Color.white.opacity(0.8))
+                Text(failure.question)
+                    .font(.system(size: 26, weight: .heavy)).foregroundStyle(Color.white).multilineTextAlignment(.center)
+                HStack(spacing: 14) {
+                    stepperButton("−5") { failureDone = max(0, failureDone - 5) }
+                    stepperButton("−1") { failureDone = max(0, failureDone - 1) }
+                    Text("\(failureDone)")
+                        .font(.system(size: 64, weight: .heavy).monospacedDigit()).foregroundStyle(Color.white).frame(minWidth: 90)
+                    stepperButton("+1") { failureDone += 1 }
+                    stepperButton("+5") { failureDone += 5 }
+                }
+                bigButton("Valider mon score", resting: true) { model.resolveFailure(done: Double(failureDone)) }
+                Button { model.acknowledgeFinished() } label: {
+                    Text("J'avais fini, on continue")
+                        .font(.system(size: 18, weight: .bold)).foregroundStyle(Color.white.opacity(0.9)).padding(.vertical, 10)
+                }
+            }
+            .padding(.horizontal, 20)
+        }
+    }
+
+    private func stepperButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 18, weight: .heavy)).foregroundStyle(Color.white)
+                .frame(width: 50, height: 50).background(Color.white.opacity(0.2), in: Circle())
+        }
+    }
+
     private var restCaption: String {
+        if model.isWaitingForStep, let next = model.nextStepTitle { return "À venir : \(next)" }
         var text = "Set en \(model.completionTimeText)"
         if let next = model.nextStepTitle { text += " · prochain : \(next)" }
         return text
@@ -450,7 +502,7 @@ struct EveryXRunView: View {
             if model.isCountdown {
                 EmptyView()
             } else if resting {
-                bigButton("Annuler, set pas fini", resting: true) { model.undoSetCompletion() }
+                bigButton(model.undoButtonTitle, resting: true) { model.undoSetCompletion() }
             } else {
                 bigButton(model.doneButtonTitle, resting: false) { model.tap() }
             }
@@ -518,7 +570,7 @@ public struct EveryXSummaryView: View {
                     Text("\(workout.name.uppercased()) TERMINÉE")
                         .font(.ds(11, .bold)).tracking(2).foregroundStyle(DS.Glass.violetDark)
                     HStack(alignment: .lastTextBaseline, spacing: 10) {
-                        Text("\(summary.completedCount)/\(summary.totalSets)")
+                        Text(workout.isOpenEnded ? summary.scoreText : "\(summary.completedCount)/\(summary.totalSets)")
                             .font(.ds(48, .heavy)).tracking(-2).foregroundStyle(DS.Glass.ink)
                         Text(averageCaption(summary))
                             .font(.ds(14)).foregroundStyle(DS.Glass.muted)

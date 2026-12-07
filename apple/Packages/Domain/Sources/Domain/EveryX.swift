@@ -24,12 +24,36 @@ public struct StepSplit: Sendable, Codable, Equatable {
     }
 }
 
+/// Ce qui a été fait d'une étape non finie à temps (« 20 cal sur 44 »).
+public struct PartialScore: Sendable, Codable, Equatable {
+    public var movement: String
+    public var done: Double
+    public var target: Double
+    public var unit: String?
+
+    public init(movement: String, done: Double, target: Double, unit: String? = nil) {
+        self.movement = movement
+        self.done = done
+        self.target = target
+        self.unit = unit
+    }
+
+    /// « 20 cal Row » / « 12 Burpees ».
+    public var text: String {
+        let amount = done == done.rounded() ? String(Int(done)) : String(done)
+        let suffix = (unit == nil || unit == "reps") ? "" : " \(unit!)"
+        return "\(amount)\(suffix) \(movement)"
+    }
+}
+
 /// Résultat d'un set (un intervalle). `completionTime == nil` : set non fini à la fin de l'intervalle.
 public struct SetResult: Sendable, Codable, Equatable, Identifiable {
     public var setIndex: Int
     public var splits: [StepSplit]
     public var completionTime: TimeInterval?
     public var interval: TimeInterval
+    /// Avancement de l'étape qui n'a pas été finie dans le temps (score exact), si l'athlète l'a indiqué.
+    public var partial: PartialScore?
 
     public var id: Int { setIndex }
     public var isCompleted: Bool { completionTime != nil }
@@ -37,7 +61,8 @@ public struct SetResult: Sendable, Codable, Equatable, Identifiable {
     /// Repos = temps gagné sur l'intervalle.
     public var rest: TimeInterval? { completionTime.map { max(0, interval - $0) } }
 
-    public init(setIndex: Int, splits: [StepSplit] = [], completionTime: TimeInterval?, interval: TimeInterval) {
+    public init(setIndex: Int, splits: [StepSplit] = [], completionTime: TimeInterval?, interval: TimeInterval, partial: PartialScore? = nil) {
+        self.partial = partial
         self.setIndex = setIndex
         self.splits = splits
         self.completionTime = completionTime
@@ -72,6 +97,13 @@ public struct EveryXSummary: Sendable, Equatable {
     }
 
     public var completedCount: Int { times.count }
+
+    /// Score d'un Every X jusqu'à l'échec : « 5 sets + 40 cal Row » (sets finis + avancement du set raté si connu).
+    public var scoreText: String {
+        let base = "\(completedCount) set\(completedCount > 1 ? "s" : "")"
+        guard let partial = results.first(where: { !$0.isCompleted && $0.partial != nil })?.partial else { return base }
+        return "\(base) + \(partial.text)"
+    }
     public var averageTime: TimeInterval? { times.isEmpty ? nil : times.reduce(0, +) / Double(times.count) }
     public var bestTime: TimeInterval? { times.min() }
     public var worstTime: TimeInterval? { times.max() }

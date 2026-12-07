@@ -124,6 +124,15 @@ public struct Workout: Sendable, Codable, Equatable, Identifiable {
 
     public var isMultiPart: Bool { !followingParts.isEmpty }
 
+    /// Every X sans nombre de sets : on enchaîne jusqu'au premier set non fini.
+    public var isOpenEnded: Bool { format == .emom && rounds == nil }
+
+    /// Plafond de sécurité pour un Every X sans limite.
+    public static let openEndedSetCap = 30
+
+    /// Vrai si une étape a une fenêtre, une progression ou un départ alternatif.
+    public var isProgressive: Bool { steps.contains { $0.isProgressive || $0.startOffset != nil } }
+
     /// La séance réduite à une seule partie (pour la faire tourner par le moteur existant).
     public func singlePart(at index: Int) -> Workout {
         let all = parts
@@ -159,8 +168,9 @@ public struct Workout: Sendable, Codable, Equatable, Identifiable {
                 throw DomainError.validation("Un AMRAP demande une durée (time cap) positive.")
             }
         case .emom:
-            guard let rounds, rounds > 0 else {
-                throw DomainError.validation("Un EMOM demande un nombre de minutes positif.")
+            // Sans nombre de sets (`rounds == nil`) : « le plus longtemps possible », arrêt au premier set raté.
+            if let rounds, rounds <= 0 {
+                throw DomainError.validation("Un EMOM demande un nombre de sets positif.")
             }
         case .intervals:
             // Blocs chronométrés (travail / repos) ou manuels (reps, distance) : tout est accepté.
