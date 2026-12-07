@@ -27,7 +27,10 @@ import TestSupport
         #expect(model.needsLevelChoice)
         model.selectLevel(1)
         #expect(!model.needsLevelChoice)
-        guard case .review(let chosen) = model.status else { return Issue.record("pas en review") }
+        guard case .review(let chosen) = model.status else {
+            Issue.record("pas en review")
+            return
+        }
         #expect(chosen.steps[0].value == 5)
         #expect(chosen.variantIndex == 1)
     }
