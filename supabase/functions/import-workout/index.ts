@@ -124,7 +124,7 @@ Règles des steps:
 - Pour les distances: type="distance", unit="km" ou "m" ou "mi"
 - Pour les temps: type="time", unit="s" ou "min"
 - Si deux valeurs hommes/femmes sont données (ex: 20/16 ou 8/10), prends la première pour value et indique « H/F : 20/16 » dans notes
-- Si plusieurs niveaux sont proposés (RX, Scaled...), prends uniquement le niveau RX (ou le premier)
+- Si plusieurs niveaux sont proposés (RX, Inter +, Scaled...) : remplis "variants" (un par niveau) ; seules les simples variantes H/F d'une même valeur (20/16) restent dans notes
 - Une annotation écrite d'une autre couleur sous ou à côté d'un nombre (ex. « 150 » avec « 120-110 » en rouge dessous) est une variante de niveau : le nombre principal est le niveau RX (valable pour tous), l'annotation est le niveau inférieur, souvent donné en hommes-femmes. Garde le nombre principal dans value et recopie la variante dans notes (« Inter : 120 H / 110 F »). Ne l'ignore jamais.
 - Intensité en pourcentage (« 95 % vitesse 15 km », « 90 % de VMA », « @105 % allure 10 km ») : intensity_reference parmi "vma", "speed5k", "speed10k", "speed15k" et intensity_percent = le pourcentage. Ne calcule JAMAIS toi-même l'allure ou la vitesse : l'app la calcule avec les records du coureur.
 - Repos « du même temps que la course » / « repos = temps de l'effort » : step type "time", movement "Repos", value 0, rest_factor 1 (0.5 pour la moitié, 2 pour le double). Un repos à durée écrite (« repos 1 min ») reste type "time" avec sa durée en secondes.
@@ -253,7 +253,7 @@ Deno.serve(async (req: Request) => {
       headers: { "Content-Type": "application/json", "x-api-key": anthropicKey, "anthropic-version": "2023-06-01" },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 4000, // une séance en plusieurs parties produit un JSON plus long
+        max_tokens: 8000, // plusieurs niveaux / parties produisent un JSON plus long
         messages: [{
           role: "user",
           content: [
