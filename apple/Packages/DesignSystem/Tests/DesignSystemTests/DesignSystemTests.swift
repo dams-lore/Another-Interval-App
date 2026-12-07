@@ -23,3 +23,28 @@ import Testing
         #expect(TitleField.sanitized("Titre normal") == "Titre normal")
     }
 }
+
+@Suite struct LiquidGlassTests {
+    @Test func manropeIsBundledAndRegistered() {
+        #expect(ManropeRegistry.registered)
+    }
+
+    @Test func fontWeightsMapToTheBundledFiles() {
+        #expect(DSFont.postScriptName(for: .heavy) == "Manrope-ExtraBold")
+        #expect(DSFont.postScriptName(for: .bold) == "Manrope-Bold")
+        #expect(DSFont.postScriptName(for: .semibold) == "Manrope-SemiBold")
+        #expect(DSFont.postScriptName(for: .regular) == "Manrope-Regular")
+    }
+
+    @Test func haloTrioHasTheThreeArtboardDiscs() {
+        let halos = Halo.home
+        #expect(halos.count == 3)
+        #expect(halos.map(\.y) == [20, 300, 540])
+        #expect(Halo.summary.count == 4)
+    }
+
+    @Test func tintComposesTheArtboardRGB() {
+        #expect(DS.Tint.intervals.red == 58)
+        #expect(DS.Tint.forTime.blue == 160)
+    }
+}

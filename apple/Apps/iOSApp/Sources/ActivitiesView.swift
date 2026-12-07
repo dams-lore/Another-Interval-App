@@ -23,24 +23,25 @@ struct ActivitiesView: View {
     var body: some View {
         let counts = Dictionary(grouping: store.sessions, by: { $0.workout.id }).mapValues(\.count)
         ZStack {
-            DS.Colors.backgroundGradient.ignoresSafeArea()
+            LiquidBackground(halos: Halo.activities)
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     header
                     search
                     if filtered.isEmpty {
                         Text(query.isEmpty ? "No workout yet. Tap “+ New” to import one from a photo." : "No workout matches your search.")
-                            .font(.system(size: 14)).foregroundStyle(DS.Colors.textSecondary)
+                            .font(.ds(14)).foregroundStyle(DS.Glass.muted)
                             .padding(.top, 8)
                     }
-                    VStack(spacing: 10) {
+                    VStack(spacing: 9) {
                         ForEach(filtered) { workout in
                             row(workout, sessionCount: counts[workout.id] ?? 0)
                         }
                     }
                 }
-                .padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 40)
+                .padding(.horizontal, 22).padding(.top, 12)
             }
+            .contentMargins(.bottom, tabBarInset, for: .scrollContent)
         }
         .alert("Renommer", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Nom de la séance", text: $renameDraft)
@@ -67,49 +68,46 @@ struct ActivitiesView: View {
 
     private var header: some View {
         HStack {
-            Text("Activities")
-                .font(.system(size: 34, weight: .heavy)).tracking(-1.5).foregroundStyle(DS.Colors.textPrimary)
+            ScreenTitle("Activities")
             Spacer()
             Button(action: onNew) {
                 Text("+ New")
-                    .font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
-                    .padding(.horizontal, 16).padding(.vertical, 9)
-                    .background(DS.Colors.accentPurple.opacity(0.65), in: RoundedRectangle(cornerRadius: DS.Radius.chip))
-                    .overlay(RoundedRectangle(cornerRadius: DS.Radius.chip).stroke(Color.white.opacity(0.4), lineWidth: 1))
+                    .font(.ds(13, .heavy)).foregroundStyle(.white)
+                    .padding(.horizontal, 16).frame(height: 38)
+                    .glassCTA(radius: 19)
             }
+            .buttonStyle(.plain)
         }
     }
 
     private var search: some View {
-        TextField("Search workouts…", text: $query)
-            .font(.system(size: 14)).foregroundStyle(DS.Colors.textPrimary)
-            .padding(.horizontal, 14).frame(height: 44)
-            .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.5), lineWidth: 1))
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").font(.system(size: 14, weight: .medium)).foregroundStyle(DS.Glass.muted)
+            TextField("Search workouts…", text: $query)
+                .font(.ds(14)).foregroundStyle(DS.Glass.ink)
+        }
+        .padding(.horizontal, 16).frame(height: 46)
+        .glassCard(radius: 23)
     }
 
     private func row(_ workout: Workout, sessionCount: Int) -> some View {
-        let color = formatColor(workout.format)
+        let tint = formatTint(workout.format)
         return Button { onOpen(workout) } label: {
-            HStack(spacing: 0) {
-                Rectangle().fill(color).frame(width: 4)
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) {
-                        Text(workout.name)
-                            .font(.system(size: 15, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
-                            .lineLimit(2).multilineTextAlignment(.leading)
-                        Spacer(minLength: 4)
-                        FormatBadge(workout: workout)
-                    }
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(workout.name)
+                        .font(.ds(15, .bold)).foregroundStyle(DS.Glass.ink)
+                        .lineLimit(2).multilineTextAlignment(.leading)
                     Text(Self.meta(for: workout, sessionCount: sessionCount))
-                        .font(.system(size: 12)).foregroundStyle(DS.Colors.textTertiary)
+                        .font(.ds(12)).foregroundStyle(DS.Glass.muted)
                 }
-                .padding(14)
-                Text("›").font(.system(size: 22)).foregroundStyle(DS.Colors.textFaint).padding(.trailing, 14)
+                Spacer(minLength: 4)
+                FormatBadge(workout: workout)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(DS.Glass.muted)
             }
-            .background(DS.Colors.glass)
-            .clipShape(RoundedRectangle(cornerRadius: DS.Radius.chip))
-            .overlay(RoundedRectangle(cornerRadius: DS.Radius.chip).stroke(DS.Colors.glassBorder, lineWidth: 1))
+            .padding(.horizontal, 16).padding(.vertical, 14)
+            .frame(maxWidth: .infinity)
+            .glassCard(radius: 24, tint: tint, blur: false)
         }
         .buttonStyle(.plain)
         .contextMenu {

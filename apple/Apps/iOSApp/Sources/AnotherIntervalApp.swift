@@ -88,9 +88,26 @@ struct RunRequest: Identifiable {
     let isRedo: Bool
 }
 
+/// Écran d'accueil au lancement (« Splash 1 — Wordmark ») : beige uni, nom de l'app en violet.
+struct SplashView: View {
+    var body: some View {
+        ZStack {
+            DS.Glass.background.ignoresSafeArea()
+            VStack(spacing: -6) {
+                Text("Another")
+                Text("Interval")
+                Text("App")
+            }
+            .font(.ds(68, .heavy)).tracking(-3)
+            .foregroundStyle(DS.Glass.violet)
+            .multilineTextAlignment(.center)
+        }
+    }
+}
+
 /// Écran principal : Home et Activities (séances enregistrées + sessions faites).
 struct RootView: View {
-    private enum AppTab: Hashable { case home, activities, profile }
+    private enum AppTab: Int, Hashable { case home, activities, profile }
 
     @State private var store: LibraryStore
     @State private var profile: ProfileStore
@@ -99,6 +116,7 @@ struct RootView: View {
     @State private var detail: Workout?
     @State private var viewingSession: SessionRecord?
     @State private var showImport = false
+    @State private var showSplash = true
     @State private var importModel: PhotoImportViewModel
     private let analytics: any AnalyticsService
     private let heartRate: any HeartRateSource
@@ -116,38 +134,56 @@ struct RootView: View {
     }
 
     var body: some View {
-        TabView(selection: $tab) {
-            HomeView(
-                store: store,
-                profile: profile,
-                onNewWorkout: openImport,
-                onOpen: start,
-                onSeeAll: { tab = .activities },
-                onOpenSession: { viewingSession = $0 }
+        ZStack(alignment: .bottom) {
+            Group {
+                switch tab {
+                case .home:
+                    HomeView(
+                        store: store,
+                        profile: profile,
+                        onNewWorkout: openImport,
+                        onOpen: start,
+                        onSeeAll: { tab = .activities },
+                        onOpenSession: { viewingSession = $0 }
+                    )
+                case .activities:
+                    ActivitiesView(
+                        store: store,
+                        onNew: openImport,
+                        onOpen: openActivity,
+                        onRename: { workout, name in
+                            var renamed = workout
+                            renamed.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if !renamed.name.isEmpty { Task { await store.save(renamed) } }
+                        },
+                        onDelete: { workout in Task { await store.delete(workout) } }
+                    )
+                case .profile:
+                    ProfileView(profile: profile, sessions: store.sessions, workoutCount: store.workouts.count)
+                }
+            }
+            FloatingTabBar(
+                items: [
+                    FloatingTabItem(id: AppTab.home.rawValue, title: "Home", systemImage: "house"),
+                    FloatingTabItem(id: AppTab.activities.rawValue, title: "Activities", systemImage: "list.bullet"),
+                    FloatingTabItem(id: AppTab.profile.rawValue, title: "Profile", systemImage: "person"),
+                ],
+                selection: Binding(get: { tab.rawValue }, set: { tab = AppTab(rawValue: $0) ?? .home })
             )
-            .tabItem { Label("Home", systemImage: "house.fill") }
-            .tag(AppTab.home)
-
-            ActivitiesView(
-                store: store,
-                onNew: openImport,
-                onOpen: openActivity,
-                onRename: { workout, name in
-                    var renamed = workout
-                    renamed.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !renamed.name.isEmpty { Task { await store.save(renamed) } }
-                },
-                onDelete: { workout in Task { await store.delete(workout) } }
-            )
-                .tabItem { Label("Activities", systemImage: "figure.run") }
-                .tag(AppTab.activities)
-
-            ProfileView(profile: profile, sessions: store.sessions)
-                .tabItem { Label("Profile", systemImage: "person.fill") }
-                .tag(AppTab.profile)
+            .padding(.bottom, 4)
         }
-        .tint(DS.Colors.accentPurple)
+        .tint(DS.Glass.violet)
         .preferredColorScheme(.light)
+        .overlay {
+            if showSplash {
+                SplashView()
+                    .transition(.opacity)
+                    .task {
+                        try? await Task.sleep(for: .milliseconds(1_100))
+                        withAnimation(.easeOut(duration: 0.3)) { showSplash = false }
+                    }
+            }
+        }
         .task {
             await store.load()
             analytics.track(.appLaunched)

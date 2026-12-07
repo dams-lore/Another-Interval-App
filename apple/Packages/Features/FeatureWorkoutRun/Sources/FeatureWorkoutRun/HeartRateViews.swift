@@ -105,20 +105,20 @@ struct HeartRateEmptyCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("FRÉQUENCE CARDIAQUE")
-                .font(.system(size: 14, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textSecondary)
+                .font(.ds(11, .bold)).tracking(1.6).foregroundStyle(DS.Glass.muted)
             Text("moy. — · max —")
-                .font(.system(size: 22, weight: .heavy)).foregroundStyle(DS.Colors.textPrimary.opacity(0.35))
+                .font(.ds(20, .heavy)).tracking(-0.6).foregroundStyle(DS.Glass.ink.opacity(0.35))
             Text("Pas de capteur connecté pendant cette séance. Connecte une ceinture ou ta montre avant le départ pour voir ta courbe.")
-                .font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
+                .font(.ds(13)).foregroundStyle(DS.Glass.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: 28))
-        .overlay(RoundedRectangle(cornerRadius: 28).stroke(DS.Colors.glassBorder, lineWidth: 1))
+        .padding(16)
+        .glassCard(radius: 28)
     }
 }
 
-/// Courbe de FC de la séance entière ; un set touché dans la liste « Set par set » se met en évidence.
+/// Courbe de FC de la séance entière + temps par zone. Un set, un bloc ou un mouvement touché plus bas se met en évidence
+/// (la moyenne, le max et les zones ne portent alors que sur les plages choisies).
 struct HeartRateCard: View {
     let samples: [HRSample]
     let interval: TimeInterval
@@ -137,51 +137,107 @@ struct HeartRateCard: View {
         return [(Double(selectedSet) * interval)...(Double(selectedSet + 1) * interval)]
     }
 
-    private var stats: HeartRateStats? {
+    /// Mesures prises dans les plages mises en avant (toutes les mesures sans sélection).
+    private var shown: [HRSample] {
         let ranges = ranges
-        if ranges.isEmpty { return HeartRateStats(samples: samples) }
-        return HeartRateStats(samples: samples.filter { sample in ranges.contains { sample.t >= $0.lowerBound && sample.t <= $0.upperBound } })
+        if ranges.isEmpty { return samples }
+        return samples.filter { sample in ranges.contains { sample.t >= $0.lowerBound && sample.t <= $0.upperBound } }
     }
 
+    private var stats: HeartRateStats? { HeartRateStats(samples: shown) }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
                 Text("FRÉQUENCE CARDIAQUE")
-                    .font(.system(size: 14, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textSecondary)
+                    .font(.ds(11, .bold)).tracking(1.6).foregroundStyle(DS.Glass.muted)
                 Spacer()
                 Text(highlightLabel ?? selectedSet.map { "SET \($0 + 1)" } ?? "SÉANCE ENTIÈRE")
-                    .font(.system(size: 12, weight: .bold)).foregroundStyle(DS.Colors.accentPurple)
+                    .font(.ds(12, .bold)).foregroundStyle(DS.Glass.violetDark)
             }
+            .padding(.bottom, 2)
             if let stats {
                 Text("moy. \(stats.average) bpm · max \(stats.maximum)")
-                    .font(.system(size: 22, weight: .heavy)).foregroundStyle(DS.Colors.textPrimary)
+                    .font(.ds(20, .heavy)).tracking(-0.6).foregroundStyle(DS.Glass.ink)
+                    .padding(.bottom, 10)
             } else {
-                Text("Pas de mesure sur ce bloc.")
-                    .font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
+                Text("Pas de mesure sur cette sélection.")
+                    .font(.ds(13)).foregroundStyle(DS.Glass.muted)
+                    .padding(.bottom, 10)
             }
-            Chart {
-                ForEach(Array(ranges.enumerated()), id: \.offset) { _, range in
-                    RectangleMark(xStart: .value("Début", range.lowerBound), xEnd: .value("Fin", range.upperBound))
-                        .foregroundStyle(DS.Colors.accentPurple.opacity(0.18))
-                }
-                ForEach(Array(samples.enumerated()), id: \.offset) { _, sample in
-                    LineMark(x: .value("Temps", sample.t), y: .value("bpm", sample.bpm))
-                        .foregroundStyle(DS.Colors.accentPurple)
-                        .interpolationMethod(.catmullRom)
-                }
-            }
-            .chartYScale(domain: .automatic(includesZero: false))
-            .chartXAxis {
-                AxisMarks(values: .automatic(desiredCount: 4)) { value in
-                    AxisValueLabel {
-                        if let seconds = value.as(Double.self) { Text(TimeFormat.short(seconds)).font(.system(size: 10)) }
-                    }
-                }
-            }
-            .frame(height: 150)
+            chart
+            Rectangle().fill(Color.white.opacity(0.7)).frame(height: 1).padding(.vertical, 12)
+            zoneRows
         }
-        .padding(18)
-        .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: 28))
-        .overlay(RoundedRectangle(cornerRadius: 28).stroke(DS.Colors.glassBorder, lineWidth: 1))
+        .padding(16)
+        .glassCard(radius: 28)
+    }
+
+    private var chart: some View {
+        Chart {
+            ForEach(Array(ranges.enumerated()), id: \.offset) { _, range in
+                RectangleMark(xStart: .value("Début", range.lowerBound), xEnd: .value("Fin", range.upperBound))
+                    .foregroundStyle(DS.Glass.violet.opacity(0.2))
+            }
+            ForEach(Array(samples.enumerated()), id: \.offset) { _, sample in
+                AreaMark(x: .value("Temps", sample.t), y: .value("bpm", sample.bpm))
+                    .foregroundStyle(LinearGradient(
+                        colors: [DS.Glass.violet.opacity(0.35), DS.Glass.violet.opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                    .interpolationMethod(.catmullRom)
+                LineMark(x: .value("Temps", sample.t), y: .value("bpm", sample.bpm))
+                    .foregroundStyle(DS.Glass.violetDark)
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .interpolationMethod(.catmullRom)
+            }
+        }
+        .chartYScale(domain: .automatic(includesZero: false))
+        .chartYAxis {
+            AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { _ in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: [3, 3])).foregroundStyle(DS.Glass.muted.opacity(0.35))
+                AxisValueLabel().font(.ds(10, .semibold)).foregroundStyle(DS.Glass.muted)
+            }
+        }
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 3)) { value in
+                AxisValueLabel {
+                    if let seconds = value.as(Double.self) { Text(TimeFormat.short(seconds)).font(.ds(10, .semibold)).foregroundStyle(DS.Glass.muted) }
+                }
+            }
+        }
+        .frame(height: 150)
+    }
+
+    private var zoneRows: some View {
+        let seconds = HeartRateZones.seconds(in: shown)
+        let total = max(1, seconds.values.reduce(0, +))
+        return VStack(spacing: 8) {
+            ForEach(HeartRateZone.allCases.reversed(), id: \.self) { zone in
+                let value = seconds[zone] ?? 0
+                HStack(spacing: 10) {
+                    RoundedRectangle(cornerRadius: 3).fill(Self.color(for: zone)).frame(width: 10, height: 10)
+                    Text(zone.title).font(.ds(11, .bold)).foregroundStyle(DS.Glass.ink).frame(width: 46, alignment: .leading)
+                    Text(zone.rangeText).font(.ds(10, .semibold)).foregroundStyle(DS.Glass.muted).frame(width: 66, alignment: .leading)
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(DS.Glass.ink.opacity(0.1))
+                            Capsule().fill(Self.color(for: zone)).frame(width: proxy.size.width * min(1, value / total))
+                        }
+                    }
+                    .frame(height: 7)
+                    Text(TimeFormat.short(value)).font(.ds(11, .bold).monospacedDigit()).foregroundStyle(DS.Glass.ink)
+                        .frame(width: 40, alignment: .trailing)
+                }
+            }
+        }
+    }
+
+    static func color(for zone: HeartRateZone) -> Color {
+        switch zone {
+        case .zone5: DS.Glass.zone5
+        case .zone4: DS.Glass.zone4
+        case .zone3: DS.Glass.zone3
+        case .zone2: DS.Glass.zone2
+        case .zone1: DS.Glass.zone1
+        }
     }
 }

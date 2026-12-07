@@ -510,26 +510,26 @@ public struct EveryXSummaryView: View {
 
     public var body: some View {
         ZStack {
-            DS.Colors.backgroundGradient.ignoresSafeArea()
+            LiquidBackground(halos: Halo.summary)
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    BackButton(action: onClose)
+                VStack(alignment: .leading, spacing: 12) {
+                    SummaryTopBar(onClose: onClose)
+                        .padding(.bottom, 6)
                     Text("\(workout.name.uppercased()) TERMINÉE")
-                        .font(.system(size: 15, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.accentPurple)
-                    HStack(alignment: .lastTextBaseline, spacing: 12) {
+                        .font(.ds(11, .bold)).tracking(2).foregroundStyle(DS.Glass.violetDark)
+                    HStack(alignment: .lastTextBaseline, spacing: 10) {
                         Text("\(summary.completedCount)/\(summary.totalSets)")
-                            .font(.system(size: 84, weight: .heavy)).tracking(-3).foregroundStyle(DS.Colors.textPrimary)
+                            .font(.ds(48, .heavy)).tracking(-2).foregroundStyle(DS.Glass.ink)
                         Text(averageCaption(summary))
-                            .font(.system(size: 18, weight: .medium)).foregroundStyle(DS.Colors.textSecondary)
+                            .font(.ds(14)).foregroundStyle(DS.Glass.muted)
                     }
-                    HStack(spacing: 10) {
-                        statCard(summary.bestTime, "Meilleur set")
-                        statCard(summary.worstTime, "Pire set")
-                        statCard(summary.spread, "Écart")
+                    .padding(.bottom, 4)
+                    HStack(spacing: 8) {
+                        SummaryStat(value: summary.bestTime.map { RunFormat.short($0) } ?? "—", title: "Meilleur set")
+                        SummaryStat(value: summary.worstTime.map { RunFormat.short($0) } ?? "—", title: "Pire set")
+                        SummaryStat(value: summary.spread.map { RunFormat.short($0) } ?? "—", title: "Écart")
                     }
-                    HStack(spacing: 10) {
-                        statCard(summary.totalWorkTime > 0 ? summary.totalWorkTime : nil, "Temps total de travail")
-                    }
+                    SummaryStat(value: summary.totalWorkTime > 0 ? RunFormat.short(summary.totalWorkTime) : "—", title: "Temps total de travail")
                     if hrSamples.count >= 2 {
                         HeartRateCard(
                             samples: hrSamples, interval: workout.effectiveInterval, selectedSet: selectedSet,
@@ -541,22 +541,10 @@ public struct EveryXSummaryView: View {
                     }
                     movementTotalsCard(summary)
                     setBySet(summary)
-                    // « Copier le résultat » : une action en texte simple, entre le détail des sets et Redo.
-                    ShareLink(item: shareText) {
-                        Text("Copier le résultat")
-                            .font(.system(size: 17, weight: .semibold)).foregroundStyle(DS.Colors.accentPurple)
-                            .frame(maxWidth: .infinity).padding(.vertical, 6)
-                    }
-                    if let onRedo {
-                        Button(action: onRedo) {
-                            Text("↻  Redo")
-                                .font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
-                                .frame(maxWidth: .infinity).frame(height: 64)
-                                .background(DS.Colors.accentGreen, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
-                        }
-                    }
+                    SummaryActions(shareText: shareText, onRedo: onRedo)
+                        .padding(.top, 4)
                 }
-                .padding(20)
+                .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24)
             }
         }
     }
@@ -564,16 +552,6 @@ public struct EveryXSummaryView: View {
     private func averageCaption(_ summary: EveryXSummary) -> String {
         guard let average = summary.averageTime else { return "sets finis" }
         return "sets finis, moyenne \(RunFormat.short(average))"
-    }
-
-    private func statCard(_ value: TimeInterval?, _ title: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(value.map { RunFormat.short($0) } ?? "—")
-                .font(.system(size: 30, weight: .heavy).monospacedDigit()).foregroundStyle(DS.Colors.textPrimary)
-            Text(title).font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
-        }
-        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: 18))
     }
 
     private var movementNames: [String] {
@@ -588,96 +566,97 @@ public struct EveryXSummaryView: View {
     }
 
     /// Sous-totaux par mouvement : rameur (temps, calories, distance, allure moyenne), burpees (reps, temps passé)…
+    /// Toucher une ligne met ses plages en avant sur la courbe de FC.
     @ViewBuilder
     private func movementTotalsCard(_ summary: EveryXSummary) -> some View {
         let totals = summary.movementTotals(for: workout)
         if !totals.isEmpty {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("PAR MOUVEMENT")
-                    .font(.system(size: 14, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textSecondary)
+            VStack(alignment: .leading, spacing: 10) {
+                SummaryCardTitle("PAR MOUVEMENT")
                 ForEach(totals) { total in
                     Button {
                         selectedSet = nil
                         selectedMovement = (selectedMovement == total.movement) ? nil : total.movement
                     } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 8) {
-                            RoundedRectangle(cornerRadius: 4).fill(color(for: total.movement)).frame(width: 16, height: 16)
-                            Text(total.movement)
-                                .font(.system(size: 17, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
-                            Spacer()
-                            Text("× \(total.occurrences)")
-                                .font(.system(size: 15, weight: .semibold)).foregroundStyle(DS.Colors.textSecondary)
+                        SummaryTile(selected: selectedMovement == total.movement) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(spacing: 8) {
+                                    RoundedRectangle(cornerRadius: 3).fill(color(for: total.movement)).frame(width: 10, height: 10)
+                                    Text(total.movement)
+                                        .font(.ds(15, .heavy)).foregroundStyle(DS.Glass.ink)
+                                    Spacer()
+                                    Text("× \(total.occurrences)")
+                                        .font(.ds(13, .bold)).foregroundStyle(DS.Glass.muted)
+                                }
+                                Text(MovementTotalText.parts(for: total).joined(separator: " · "))
+                                    .font(.ds(12.5, .semibold)).foregroundStyle(DS.Glass.muted)
+                            }
                         }
-                        Text(MovementTotalText.parts(for: total).joined(separator: " · "))
-                            .font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.Colors.textPrimary)
-                    }
-                    .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .overlay(RoundedRectangle(cornerRadius: 12)
-                        .stroke(DS.Colors.accentPurple, lineWidth: selectedMovement == total.movement ? 2 : 0))
                     }
                     .buttonStyle(.plain)
                 }
             }
+            .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(18)
-            .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: 28))
-            .overlay(RoundedRectangle(cornerRadius: 28).stroke(DS.Colors.glassBorder, lineWidth: 1))
+            .glassCard(radius: 28)
         }
     }
 
     private func setBySet(_ summary: EveryXSummary) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("SET PAR SET")
-                .font(.system(size: 14, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textSecondary)
+        VStack(alignment: .leading, spacing: 10) {
+            SummaryCardTitle("SET PAR SET")
             HStack(spacing: 14) {
                 ForEach(movementNames, id: \.self) { name in
-                    HStack(spacing: 6) {
-                        RoundedRectangle(cornerRadius: 4).fill(color(for: name)).frame(width: 16, height: 16)
-                        Text(name).font(.system(size: 14)).foregroundStyle(DS.Colors.textSecondary)
+                    HStack(spacing: 5) {
+                        RoundedRectangle(cornerRadius: 2).fill(color(for: name)).frame(width: 9, height: 9)
+                        Text(name).font(.ds(11, .semibold)).foregroundStyle(DS.Glass.muted)
                     }
                 }
-                HStack(spacing: 6) {
-                    RoundedRectangle(cornerRadius: 4).fill(DS.Colors.restBar).frame(width: 16, height: 16)
-                    Text("Repos").font(.system(size: 14)).foregroundStyle(DS.Colors.textSecondary)
+                HStack(spacing: 5) {
+                    RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.9)).frame(width: 9, height: 9)
+                        .overlay(RoundedRectangle(cornerRadius: 2).stroke(DS.Glass.ink.opacity(0.12), lineWidth: 1))
+                    Text("Repos").font(.ds(11, .semibold)).foregroundStyle(DS.Glass.muted)
                 }
             }
+            .padding(.bottom, 2)
             ForEach(summary.results) { result in
                 row(for: result)
             }
         }
-        .padding(18)
-        .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: 28))
-        .overlay(RoundedRectangle(cornerRadius: 28).stroke(DS.Colors.glassBorder, lineWidth: 1))
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard(radius: 28)
     }
 
     private func row(for result: SetResult) -> some View {
         let isSelected = selectedSet == result.setIndex
-        return HStack(alignment: .top, spacing: 12) {
-            Text("Set \(result.setIndex + 1)")
-                .font(.system(size: 17, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
-                .frame(width: 56, alignment: .leading)
-            VStack(alignment: .leading, spacing: 4) {
-                bar(for: result)
-                Text(headline(for: result))
-                    .font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
-                if !result.splits.isEmpty {
-                    ForEach(Array(result.splits.enumerated()), id: \.offset) { _, split in
-                        Text("\(split.movement.lowercased()) \(RunFormat.short(split.duration))" + StepMetricsText.suffix(for: split))
-                            .font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
-                    }
+        return SummaryTile(selected: isSelected) {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 10) {
+                    Text("Set \(result.setIndex + 1)")
+                        .font(.ds(13, .heavy)).foregroundStyle(DS.Glass.ink)
+                        .frame(width: 44, alignment: .leading)
+                    bar(for: result)
                 }
+                Text(detailLine(for: result))
+                    .font(.ds(11.5)).lineSpacing(2).foregroundStyle(DS.Glass.muted)
             }
         }
-        .padding(6)
-        .background(isSelected ? DS.Colors.accentPurple.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 12))
         .contentShape(Rectangle())
         .onTapGesture {
             guard hrSamples.count >= 2 else { return }
             selectedMovement = nil
             selectedSet = isSelected ? nil : result.setIndex
         }
+    }
+
+    /// « 1:28 · repos 1:32 » puis une ligne par étape (« row 0:54 (… m) », « burpees 0:34 »).
+    private func detailLine(for result: SetResult) -> String {
+        var lines = [headline(for: result)]
+        for split in result.splits {
+            lines.append("\(split.movement.lowercased()) \(RunFormat.short(split.duration))" + StepMetricsText.suffix(for: split))
+        }
+        return lines.joined(separator: "\n")
     }
 
     private func headline(for result: SetResult) -> String {
@@ -687,7 +666,7 @@ public struct EveryXSummaryView: View {
 
     private func bar(for result: SetResult) -> some View {
         GeometryReader { proxy in
-            HStack(spacing: 1) {
+            HStack(spacing: 0) {
                 ForEach(Array(result.splits.enumerated()), id: \.offset) { _, split in
                     Rectangle().fill(color(for: split.movement))
                         .frame(width: proxy.size.width * min(1, split.duration / max(1, result.interval)))
@@ -696,10 +675,11 @@ public struct EveryXSummaryView: View {
                     Rectangle().fill(DS.Colors.stepPalette[0])
                         .frame(width: proxy.size.width * min(1, time / max(1, result.interval)))
                 }
-                Rectangle().fill(DS.Colors.restBar)
+                Rectangle().fill(Color.white.opacity(0.9))
             }
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .clipShape(Capsule())
+            .background(Capsule().fill(DS.Glass.ink.opacity(0.08)))
         }
-        .frame(height: 22)
+        .frame(height: 9)
     }
 }
