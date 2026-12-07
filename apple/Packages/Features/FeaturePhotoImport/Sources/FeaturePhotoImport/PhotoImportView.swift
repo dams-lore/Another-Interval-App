@@ -141,8 +141,8 @@ public struct PhotoImportView: View {
                     .font(.ds(18, .bold))
                     .foregroundStyle(hasCamera ? DS.Glass.ink : .white)
                     .frame(maxWidth: .infinity).frame(height: 56)
-                    .importButton(primary: !hasCamera)
             }
+            .importButton(primary: !hasCamera)
         }
     }
 
