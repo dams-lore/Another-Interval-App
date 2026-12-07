@@ -249,7 +249,9 @@ import Domain
     @Test func defaultIntervalIsSixtySeconds() {
         #expect(Workout(name: "E", format: .emom).effectiveInterval == 60)
         #expect(Workout(name: "E", format: .emom, intervalSeconds: -5).effectiveInterval == 60)
-        #expect(Workout(name: "E", format: .emom).setCount == 1)
+        // Sans nombre de sets, un Every X est « jusqu'à l'échec » (plafond de sécurité) ; les autres formats comptent 1 tour.
+        #expect(Workout(name: "E", format: .emom).setCount == Workout.openEndedSetCap)
+        #expect(Workout(name: "I", format: .intervals).setCount == 1)
     }
 
     @Test func formatLabelsAreShort() {
