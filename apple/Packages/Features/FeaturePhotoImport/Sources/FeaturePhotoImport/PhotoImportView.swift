@@ -191,7 +191,7 @@ public struct PhotoImportView: View {
     }
 }
 
-private extension View {
+@MainActor private extension View {
     /// Bouton principal (violet) ou secondaire (verre) de l'import.
     @ViewBuilder
     func importButton(primary: Bool) -> some View {
