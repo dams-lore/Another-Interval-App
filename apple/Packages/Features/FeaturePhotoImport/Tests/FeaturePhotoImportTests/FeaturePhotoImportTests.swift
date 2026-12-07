@@ -18,6 +18,26 @@ import TestSupport
         #expect(model.status == .review(workout))
     }
 
+    @Test func severalLevelsAskWhichOneBeforeReview() async {
+        let rx = WorkoutVariant(label: "RX", format: .forTime, steps: [Step(type: .reps, movement: "C2B", value: 10)])
+        let inter = WorkoutVariant(label: "Inter", format: .forTime, steps: [Step(type: .reps, movement: "C2B", value: 5)])
+        let leveled = Workout(name: "Vaccin", format: .forTime, steps: rx.steps, variants: [rx, inter], variantIndex: 0)
+        let model = PhotoImportViewModel(service: FakeWorkoutImportService(result: .success(leveled)), consent: FakeConsentService(granted: [.aiPhotoImport]))
+        await model.importPhoto(data: Data([1]))
+        #expect(model.needsLevelChoice)
+        model.selectLevel(1)
+        #expect(!model.needsLevelChoice)
+        guard case .review(let chosen) = model.status else { return Issue.record("pas en review") }
+        #expect(chosen.steps[0].value == 5)
+        #expect(chosen.variantIndex == 1)
+    }
+
+    @Test func singleLevelNeverAsks() async {
+        let model = PhotoImportViewModel(service: FakeWorkoutImportService(result: .success(workout)), consent: FakeConsentService(granted: [.aiPhotoImport]))
+        await model.importPhoto(data: Data([1]))
+        #expect(!model.needsLevelChoice)
+    }
+
     @Test func validationErrorShowsItsMessage() async {
         let service = FakeWorkoutImportService(result: .failure(.validation("Photo illisible")))
         let model = PhotoImportViewModel(service: service, consent: FakeConsentService(granted: [.aiPhotoImport]))

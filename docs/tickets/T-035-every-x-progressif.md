@@ -26,3 +26,4 @@ Statut : code + tests écrits, **à valider par Dams** sur iPhone.
 - Import : l'IA renvoie `variants` quand le tableau propose plusieurs niveaux (Edge Function v9).
 - Fiche de séance : sélecteur « Niveau » (chips) visible seulement s'il y a ≥ 2 niveaux ; la fiche et « Lancer la séance » suivent le niveau choisi.
 - Critère : réimporter la photo « Chest to bar Vaccin » → 3 niveaux RX / Inter + / Inter, lancer Inter → 30 single under + 5 butterfly C2B.
+- Import : juste après la lecture, écran « Quel niveau ? » avec un bouton par niveau (2 niveaux = 2 boutons, 3 = 3) et ses valeurs ; la séance s'ouvre sur le choix. Les puces de la fiche permettent de changer plus tard.

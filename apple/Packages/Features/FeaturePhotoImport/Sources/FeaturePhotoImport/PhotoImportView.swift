@@ -57,7 +57,11 @@ public struct PhotoImportView: View {
         .task { await viewModel.prepare() }
         // Les séances « Every X » ont déjà leur écran complet avant le départ : on y va directement (une seule validation).
         .onChange(of: viewModel.status) { _, status in
-            if case .review(let workout) = status, workout.format == .emom { onStart(workout) }
+            if case .review(let workout) = status, workout.format == .emom, viewModel.levelChosen { onStart(workout) }
+        }
+        // Séance à niveaux : le départ automatique d'un Every X attend le choix du niveau.
+        .onChange(of: viewModel.levelChosen) { _, chosen in
+            if chosen, case .review(let workout) = viewModel.status, workout.hasVariants, workout.format == .emom { onStart(workout) }
         }
     }
 
@@ -86,7 +90,7 @@ public struct PhotoImportView: View {
             }
             .frame(maxWidth: .infinity).padding(.top, 60)
         case .review(let workout):
-            review(workout)
+            if viewModel.needsLevelChoice { levelChoice(workout) } else { review(workout) }
         case .failed(let message):
             VStack(alignment: .leading, spacing: 16) {
                 Text("Import impossible")
@@ -143,6 +147,39 @@ public struct PhotoImportView: View {
                     .frame(maxWidth: .infinity).frame(height: 56)
             }
             .importButton(primary: !hasCamera)
+        }
+    }
+
+    /// « Quel niveau ? » : un bouton par niveau (2 niveaux = 2 boutons, 3 = 3…), avec ses valeurs.
+    private func levelChoice(_ workout: Workout) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(workout.name)
+                .font(.ds(13, .semibold)).foregroundStyle(DS.Glass.muted)
+            Text("Quel niveau ?")
+                .font(.ds(32, .heavy)).foregroundStyle(DS.Glass.ink)
+            ScrollView {
+                VStack(spacing: 12) {
+                    ForEach(Array(workout.variants.enumerated()), id: \.offset) { index, variant in
+                        let lines = workout.selectingVariant(at: index).recapSections.first?.lines ?? []
+                        Button { viewModel.selectLevel(index) } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(variant.label)
+                                    .font(.ds(20, .heavy)).foregroundStyle(DS.Glass.ink)
+                                ForEach(lines, id: \.self) { line in
+                                    Text(line).font(.ds(14, .semibold)).foregroundStyle(DS.Glass.muted)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(18)
+                            .glassCard(radius: 24)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            Button("Recommencer", action: { pickerItem = nil; viewModel.reset() })
+                .font(.ds(15, .semibold)).foregroundStyle(DS.Glass.muted)
+                .frame(maxWidth: .infinity)
         }
     }
 
