@@ -56,7 +56,7 @@ Exemple 2 — « Every 5:00 x 6 sets : 20 cal Row + 15 Burpees » (une seule par
   {"type":"reps","movement":"Row","value":20,"unit":"cal","weight":null,"notes":null},
   {"type":"reps","movement":"Burpees","value":15,"unit":null,"weight":null,"notes":null}]}]}
 
-Exemple 3 — « EMOM as long as possible : min 1-2-3 : 42/30 cal Row ; min 4-5 : 20 Burpees ; ajoute 2 cal et 2 burpees à chaque set réussi » (Every 5:00 sans limite de sets, progressif).
+Exemple 5 — « EMOM as long as possible : min 1-2-3 : 42/30 cal Row ; min 4-5 : 20 Burpees ; ajoute 2 cal et 2 burpees à chaque set réussi » (Every 5:00 sans limite de sets, progressif).
 {"name":"Dark Zone Burpees And Row","parts":[{"title":null,"format":"emom","cap_time":null,"rounds":null,"interval_seconds":300,"steps":[
   {"type":"reps","movement":"Row","value":42,"unit":"cal","weight":null,"notes":"H/F : 42/30 cal","start_seconds":0,"progression":2,"alt_value":30},
   {"type":"reps","movement":"Burpees","value":20,"unit":null,"weight":null,"notes":null,"start_seconds":180,"progression":2,"alt_value":null}]}]}`;
