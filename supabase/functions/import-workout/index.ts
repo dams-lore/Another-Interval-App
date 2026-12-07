@@ -56,6 +56,21 @@ Exemple 2 — « Every 5:00 x 6 sets : 20 cal Row + 15 Burpees » (une seule par
   {"type":"reps","movement":"Row","value":20,"unit":"cal","weight":null,"notes":null},
   {"type":"reps","movement":"Burpees","value":15,"unit":null,"weight":null,"notes":null}]}]}
 
+Exemple 6 — « RX : 4 sets de 30 Double under + 10 Unbroken Chest to bar, repos 1:30 entre les sets ; INTER + : 30 DU + 7 C2B ; INTER : 30 Single under + 5 Unbroken Butterfly C2B » (trois niveaux).
+{"name":"Chest to bar Vaccin","variants":[
+ {"label":"RX","parts":[{"title":null,"format":"intervals","cap_time":null,"rounds":4,"interval_seconds":null,"steps":[
+  {"type":"reps","movement":"Double under","value":30,"unit":null,"weight":null,"notes":null},
+  {"type":"reps","movement":"Unbroken Chest to bar pull-up","value":10,"unit":null,"weight":null,"notes":null},
+  {"type":"time","movement":"Repos","value":90,"unit":"s","weight":null,"notes":null}]}]},
+ {"label":"Inter +","parts":[{"title":null,"format":"intervals","cap_time":null,"rounds":4,"interval_seconds":null,"steps":[
+  {"type":"reps","movement":"Double under","value":30,"unit":null,"weight":null,"notes":null},
+  {"type":"reps","movement":"Unbroken Chest to bar pull-up","value":7,"unit":null,"weight":null,"notes":null},
+  {"type":"time","movement":"Repos","value":90,"unit":"s","weight":null,"notes":null}]}]},
+ {"label":"Inter","parts":[{"title":null,"format":"intervals","cap_time":null,"rounds":4,"interval_seconds":null,"steps":[
+  {"type":"reps","movement":"Single under","value":30,"unit":null,"weight":null,"notes":null},
+  {"type":"reps","movement":"Unbroken Butterfly Chest to bar pull-up","value":5,"unit":null,"weight":null,"notes":null},
+  {"type":"time","movement":"Repos","value":90,"unit":"s","weight":null,"notes":null}]}]}]}
+
 Exemple 5 — « EMOM as long as possible : min 1-2-3 : 42/30 cal Row ; min 4-5 : 20 Burpees ; ajoute 2 cal et 2 burpees à chaque set réussi » (Every 5:00 sans limite de sets, progressif).
 {"name":"Dark Zone Burpees And Row","parts":[{"title":null,"format":"emom","cap_time":null,"rounds":null,"interval_seconds":300,"steps":[
   {"type":"reps","movement":"Row","value":42,"unit":"cal","weight":null,"notes":"H/F : 42/30 cal","start_seconds":0,"progression":2,"alt_value":30},
@@ -65,6 +80,7 @@ function prompt(today: string): string {
   return `Analyse cette image d'un workout fitness et extrais les informations. Réponds UNIQUEMENT avec un objet JSON valide, sans texte ni backticks, avec cette structure exacte:
 {
   "name": "nom du workout (si visible dans l'image, sinon 'WOD ${today}')",
+  "variants": null | [ { "label": "RX" | "Inter +" | "Inter" | ..., "parts": [ <mêmes parties que ci-dessous> ] } ],
   "parts": [
     {
       "title": "titre court de la partie (ex: \"AMRAP 15'\", \"Repos\") ou null",
@@ -91,6 +107,7 @@ function prompt(today: string): string {
     }
   ]
 }
+Niveaux (variantes) : si le tableau propose plusieurs niveaux de la MÊME séance (« RX », « INTER + », « INTER », « Scaled »…, chacun avec ses propres valeurs), remplis "variants" avec UNE entrée par niveau, dans l'ordre écrit, "label" = nom du niveau tel qu'écrit (sans emojis), et "parts" = les parties de CE niveau (valeurs et mouvements propres à ce niveau : « 7 Unbroken C2B » pour Inter +, « 5 Unbroken Butterfly C2B » pour Inter…). Dans ce cas "parts" à la racine vaut null. S'il n'y a qu'un seul niveau, "variants" vaut null et tu remplis "parts" comme d'habitude.
 Règles de découpage en parties (le plus important):
 - Une séance = une liste de PARTIES exécutées dans l'ordre. Une séance simple n'a qu'UNE partie.
 - Dès que le tableau contient plusieurs blocs distincts (deux AMRAP, un AMRAP puis un For Time, « Partie A / Partie B », deux colonnes de séances), crée une partie par bloc, dans l'ordre de lecture (gauche puis droite, haut puis bas). Ne les fusionne JAMAIS dans une seule liste.
@@ -140,6 +157,25 @@ function validatePart(part: any): string | null {
 // deno-lint-ignore no-explicit-any
 function validate(dto: any): string | null {
   if (!dto || typeof dto !== "object") return "réponse vide";
+  if (Array.isArray(dto.variants) && dto.variants.length > 1) {
+    for (const variant of dto.variants) {
+      if (typeof variant?.label !== "string" || !Array.isArray(variant.parts) || variant.parts.length === 0) return "niveau invalide";
+      for (const part of variant.parts) {
+        const problem = validatePart(part);
+        if (problem) return problem;
+      }
+    }
+    // Remplit les champs « à plat » avec le premier niveau : un client sans variantes reste fonctionnel.
+    dto.parts = dto.variants[0].parts;
+    const first = dto.parts[0];
+    dto.format = first.format;
+    dto.cap_time = first.cap_time ?? null;
+    dto.rounds = first.rounds ?? null;
+    dto.interval_seconds = first.interval_seconds ?? null;
+    dto.steps = first.steps;
+    return null;
+  }
+  dto.variants = null;
   if (Array.isArray(dto.parts) && dto.parts.length > 0) {
     for (const part of dto.parts) {
       const problem = validatePart(part);

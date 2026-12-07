@@ -8,6 +8,26 @@ public enum WorkoutImportMapper {
         let trimmedName = dto.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let name = trimmedName.isEmpty ? defaultName : trimmedName
 
+        // Plusieurs niveaux (RX, Inter +…) : chacun devient une variante ; le premier est appliqué par défaut.
+        if let dtoVariants = dto.variants, dtoVariants.count > 1, dtoVariants.allSatisfy({ !$0.parts.isEmpty }) {
+            let variants = try dtoVariants.map { variant -> WorkoutVariant in
+                let parts = try variant.parts.map(part(from:))
+                let label = variant.label.trimmingCharacters(in: .whitespacesAndNewlines)
+                return WorkoutVariant(
+                    label: label.isEmpty ? "Niveau" : label,
+                    format: parts[0].format, steps: parts[0].steps, capTime: parts[0].capTime,
+                    rounds: parts[0].rounds, intervalSeconds: parts[0].intervalSeconds,
+                    followingParts: Array(parts.dropFirst())
+                )
+            }
+            return Workout(
+                name: name, format: variants[0].format, steps: variants[0].steps, capTime: variants[0].capTime,
+                rounds: variants[0].rounds, intervalSeconds: variants[0].intervalSeconds,
+                followingParts: variants[0].followingParts, variants: variants, variantIndex: 0,
+                source: .photoImport, createdAt: now, updatedAt: now
+            )
+        }
+
         // Séance composite : la première partie remplit les champs de la séance, les autres vont dans `followingParts`.
         if let dtoParts = dto.parts, !dtoParts.isEmpty {
             let parts = try dtoParts.map(part(from:))

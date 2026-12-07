@@ -20,3 +20,9 @@ Problèmes constatés : l'import échouait (« Un EMOM demande un nombre de minu
 3. Laisser un set se terminer sans valider : question du score, puis récap avec le score exact.
 
 Statut : code + tests écrits, **à valider par Dams** sur iPhone.
+
+## Niveaux (RX / Inter + / Inter)
+- `Workout.variants` (`WorkoutVariant` : label + format, blocs, cap, sets, intervalle, parties suivantes) et `variantIndex` ; les champs de la séance reprennent le niveau choisi.
+- Import : l'IA renvoie `variants` quand le tableau propose plusieurs niveaux (Edge Function v9).
+- Fiche de séance : sélecteur « Niveau » (chips) visible seulement s'il y a ≥ 2 niveaux ; la fiche et « Lancer la séance » suivent le niveau choisi.
+- Critère : réimporter la photo « Chest to bar Vaccin » → 3 niveaux RX / Inter + / Inter, lancer Inter → 30 single under + 5 butterfly C2B.

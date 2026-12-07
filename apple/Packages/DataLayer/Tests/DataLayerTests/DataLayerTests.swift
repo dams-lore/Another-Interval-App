@@ -60,6 +60,20 @@ import TestSupport
         #expect(workout.steps.count == 2)
     }
 
+    @Test func mapsSeveralLevelsAsVariants() throws {
+        func part(_ reps: Double) -> WorkoutImportDTO.PartDTO {
+            .init(format: "intervals", rounds: 4, steps: [.init(type: "reps", movement: "Chest to bar", value: reps)])
+        }
+        let dto = WorkoutImportDTO(name: "Vaccin", format: "", steps: [], variants: [
+            .init(label: "RX", parts: [part(10)]), .init(label: "Inter +", parts: [part(7)]), .init(label: "Inter", parts: [part(5)]),
+        ])
+        let workout = try WorkoutImportMapper.workout(from: dto, defaultName: "WOD", now: now)
+        #expect(workout.variants.map(\.label) == ["RX", "Inter +", "Inter"])
+        #expect(workout.steps[0].value == 10)                      // RX appliqué par défaut
+        #expect(workout.selectingVariant(at: 2).steps[0].value == 5)
+        try workout.validate()
+    }
+
     @Test func mapsProgressiveOpenEndedEveryX() throws {
         let dto = WorkoutImportDTO(name: "Dark Zone", format: "emom", rounds: nil, intervalSeconds: 300, steps: [
             .init(type: "reps", movement: "Row", value: 42, unit: "cal", startSeconds: 0, progression: 2, altValue: 30),

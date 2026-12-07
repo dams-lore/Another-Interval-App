@@ -59,6 +59,30 @@ import Domain
         #expect((try? good.validate()) != nil)
     }
 
+    @Test func selectingAVariantAppliesItsValues() {
+        let rx = WorkoutVariant(label: "RX", format: .intervals, steps: [step(.reps, value: 10)], rounds: 4)
+        let inter = WorkoutVariant(label: "Inter", format: .amrap, steps: [step(.reps, value: 5)], capTime: 600)
+        let workout = Workout(name: "C2B", format: rx.format, steps: rx.steps, rounds: 4, variants: [rx, inter], variantIndex: 0)
+        #expect(workout.hasVariants)
+        let picked = workout.selectingVariant(at: 1)
+        #expect(picked.format == .amrap)
+        #expect(picked.steps[0].value == 5)
+        #expect(picked.capTime == 600)
+        #expect(picked.variantIndex == 1)
+        #expect(picked.variants.count == 2)
+        #expect(picked.selectingVariant(at: 0).rounds == 4)       // retour au premier niveau sans perte
+        #expect(workout.selectingVariant(at: 9) == workout)       // index inconnu : inchangé
+        #expect(Workout(name: "x", format: .forTime, steps: [step()]).hasVariants == false)
+    }
+
+    @Test func workoutWithoutVariantsKeysStillDecodes() throws {
+        let workout = Workout(name: "x", format: .forTime, steps: [step()])
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(workout)) as! [String: Any]
+        json.removeValue(forKey: "variants"); json.removeValue(forKey: "variantIndex")
+        let decoded = try JSONDecoder().decode(Workout.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(decoded.variants.isEmpty && decoded.variantIndex == nil)
+    }
+
     @Test func stepProgressionAndAlternateStart() {
         let row = Step(type: .reps, movement: "Row", value: 42, unit: "cal", startOffset: 0, progression: 2, alternateValue: 30)
         #expect(row.amount(forSet: 0) == 42)
