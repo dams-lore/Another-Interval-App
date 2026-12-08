@@ -16,8 +16,8 @@ public struct TitleField: View {
 
     public var body: some View {
         TextField(placeholder, text: $text, axis: .vertical)
-            .font(.system(size: 34, weight: .heavy)).tracking(-1)
-            .foregroundStyle(DS.Colors.textPrimary)
+            .font(.ds(34, .heavy)).tracking(-1.5)
+            .foregroundStyle(DS.Glass.ink)
             .submitLabel(.done)
             .focused($focused)
             .onChange(of: text) { _, newValue in

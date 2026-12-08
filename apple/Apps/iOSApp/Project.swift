@@ -26,7 +26,7 @@ let project = Project(
             deploymentTargets: iOSDeploymentTarget,
             infoPlist: .extendingDefault(with: [
                 "CFBundleDisplayName": "Another Interval",
-                "UILaunchScreen": [:],
+                "UILaunchScreen": ["UIColorName": "LaunchBackground"],
                 "NSCameraUsageDescription": "Another Interval utilise l'appareil photo pour photographier le tableau ou la feuille de ta séance et la transformer en séance prête à lancer.",
                 "NSLocationWhenInUseUsageDescription": "Another Interval utilise le GPS pendant tes blocs de course pour mesurer la distance parcourue et ta vitesse réelle.",
                 "NSBluetoothAlwaysUsageDescription": "Another Interval se connecte à ton capteur de fréquence cardiaque, à ta montre ou à ton rameur Concept2 pour afficher et enregistrer tes données pendant la séance.",

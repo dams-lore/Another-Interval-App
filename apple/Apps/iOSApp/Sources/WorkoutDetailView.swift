@@ -37,37 +37,51 @@ struct WorkoutDetailView: View {
 
     var body: some View {
         ZStack {
-            DS.Colors.backgroundGradient.ignoresSafeArea()
+            LiquidBackground(halos: Halo.detail)
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        BackButton { commitName(); onClose() }
+                        GlassIconButton("chevron.left", size: 40) { commitName(); onClose() }
                         Spacer()
+                        Menu {
+                            Button("Supprimer cette séance", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .font(.system(size: 15, weight: .bold)).foregroundStyle(DS.Glass.ink)
+                                .frame(width: 40, height: 40)
+                                .glassCard(radius: 20, blur: false)
+                        }
                     }
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        FormatChip(workout.formatLabel, tint: formatTint(workout.format))
                         TitleField(text: $name, onCommit: commitName)
                         Text("Touche le titre pour le modifier")
-                            .font(.system(size: 12)).foregroundStyle(DS.Colors.textTertiary)
+                            .font(.ds(12)).foregroundStyle(DS.Glass.muted)
                     }
                     ForEach(Array(workout.recapSections.enumerated()), id: \.offset) { _, section in
                         RecapCard(header: section.header, lines: section.lines, footnote: section.footnote)
                     }
-                    Button {
-                        commitName()
-                        onStart(current)
-                    } label: {
-                        Text("Lancer la séance")
-                            .font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
-                            .frame(maxWidth: .infinity).frame(height: 60)
-                            .background(DS.Colors.accentGreen, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
-                    }
                     sessionsSection
-                    Button("Supprimer cette séance", role: .destructive) { confirmDelete = true }
-                        .font(.system(size: 15, weight: .semibold))
-                        .frame(maxWidth: .infinity).padding(.top, 8)
                 }
-                .padding(20)
+                .padding(.horizontal, 22).padding(.top, 8)
             }
+            .contentMargins(.bottom, 110, for: .scrollContent)
+        }
+        .overlay(alignment: .bottom) {
+            Button {
+                commitName()
+                onStart(current)
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "play.fill").font(.system(size: 14))
+                    Text("Lancer la séance").font(.ds(17, .heavy))
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity).frame(height: 58)
+                .glassCTA(radius: 29)
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 22).padding(.bottom, 8)
         }
         .confirmationDialog("Supprimer cette séance ?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Supprimer", role: .destructive) { onDelete() }
@@ -97,26 +111,26 @@ struct WorkoutDetailView: View {
 
     private var sessionsList: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("SESSIONS")
-                .font(.system(size: 10, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textTertiary)
-            ForEach(sessions) { record in
-                Button { openedSession = record } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 3) {
+            Eyebrow("History")
+            VStack(spacing: 0) {
+                ForEach(Array(sessions.enumerated()), id: \.element.id) { index, record in
+                    Button { openedSession = record } label: {
+                        HStack {
                             Text(record.startedAt.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute()))
-                                .font(.system(size: 15, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                                .font(.ds(13, .semibold)).foregroundStyle(DS.Glass.ink)
+                            Spacer()
+                            Text(SessionDetailView.resultText(for: record))
+                                .font(.ds(16, .heavy).monospacedDigit()).tracking(-0.5).foregroundStyle(DS.Glass.ink)
                         }
-                        Spacer()
-                        Text(SessionDetailView.resultText(for: record))
-                            .font(.system(size: 15, weight: .semibold).monospacedDigit()).foregroundStyle(DS.Colors.textSecondary)
-                        Text("›").font(.system(size: 20)).foregroundStyle(DS.Colors.textFaint)
+                        .padding(.vertical, 12)
+                        .contentShape(Rectangle())
                     }
-                    .padding(16)
-                    .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.large))
-                    .overlay(RoundedRectangle(cornerRadius: DS.Radius.large).stroke(DS.Colors.glassBorder, lineWidth: 1))
+                    .buttonStyle(.plain)
+                    if index < sessions.count - 1 { Rectangle().fill(DS.Glass.separator).frame(height: 1) }
                 }
-                .buttonStyle(.plain)
             }
+            .padding(.horizontal, 16).padding(.vertical, 2)
+            .glassCard(radius: 24)
         }
     }
 

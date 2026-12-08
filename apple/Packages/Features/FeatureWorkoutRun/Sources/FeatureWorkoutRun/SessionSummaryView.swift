@@ -27,39 +27,30 @@ public struct SessionSummaryView: View {
 
     public var body: some View {
         ZStack {
-            DS.Colors.backgroundGradient.ignoresSafeArea()
+            LiquidBackground(halos: Halo.summary)
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    BackButton(action: onClose)
+                VStack(alignment: .leading, spacing: 12) {
+                    SummaryTopBar(onClose: onClose)
+                        .padding(.bottom, 6)
                     Text("\(record.workout.name.uppercased()) TERMINÉE")
-                        .font(.system(size: 15, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.accentPurple)
-                    Text(record.startedAt.formatted(.dateTime.weekday(.wide).day().month().hour().minute()))
-                        .font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
+                        .font(.ds(11, .bold)).tracking(2).foregroundStyle(DS.Glass.violetDark)
                     Text(RunFormat.elapsed(record.duration))
-                        .font(.system(size: 84, weight: .heavy).monospacedDigit()).tracking(-3).foregroundStyle(DS.Colors.textPrimary)
-                    HStack(spacing: 10) {
-                        statCard(RunFormat.elapsed(record.duration), "Temps total")
-                        statCard(roundsValue, roundsTitle)
-                        statCard(record.workout.formatLabel, "Format")
+                        .font(.ds(48, .heavy).monospacedDigit()).tracking(-2).foregroundStyle(DS.Glass.ink)
+                    Text(record.startedAt.formatted(.dateTime.weekday(.wide).day().month().hour().minute()))
+                        .font(.ds(13)).foregroundStyle(DS.Glass.muted)
+                        .padding(.bottom, 4)
+                    HStack(spacing: 8) {
+                        SummaryStat(value: RunFormat.elapsed(record.duration), title: "Temps total")
+                        SummaryStat(value: roundsValue, title: roundsTitle)
+                        SummaryStat(value: record.workout.formatLabel, title: "Format")
                     }
                     heartRateSection
                     if !record.blockResults.movementSummaries.isEmpty { movementCard }
                     if !record.blockResults.isEmpty { blockList }
-                    ShareLink(item: Self.shareText(for: record)) {
-                        Text("Copier le résultat")
-                            .font(.system(size: 17, weight: .semibold)).foregroundStyle(DS.Colors.accentPurple)
-                            .frame(maxWidth: .infinity).padding(.vertical, 6)
-                    }
-                    if let onRedo {
-                        Button(action: onRedo) {
-                            Text("↻  Redo")
-                                .font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
-                                .frame(maxWidth: .infinity).frame(height: 64)
-                                .background(DS.Colors.accentGreen, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
-                        }
-                    }
+                    SummaryActions(shareText: Self.shareText(for: record), onRedo: onRedo)
+                        .padding(.top, 4)
                 }
-                .padding(20)
+                .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24)
             }
         }
     }
@@ -87,39 +78,35 @@ public struct SessionSummaryView: View {
         }
     }
 
-    /// Totaux par mouvement (ex. Row, Wall Ball) : quantité prévue cumulée et temps quand il est mesurable.
+    /// Totaux par mouvement (ex. Row, Wall Ball) : toucher une ligne met ses plages en avant sur la courbe de FC.
     private var movementCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("PAR MOUVEMENT")
-                .font(.system(size: 12, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textSecondary)
+        VStack(alignment: .leading, spacing: 10) {
+            SummaryCardTitle("PAR MOUVEMENT")
             ForEach(record.blockResults.movementSummaries) { total in
                 Button {
                     selectedBlock = nil
                     selectedMovement = (selectedMovement == total.movement) ? nil : total.movement
                 } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text(total.movement)
-                            .font(.system(size: 17, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
-                        Spacer()
-                        Text("× \(total.occurrences)")
-                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(DS.Colors.textSecondary)
+                    SummaryTile(selected: selectedMovement == total.movement) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(total.movement)
+                                    .font(.ds(15, .heavy)).foregroundStyle(DS.Glass.ink)
+                                Spacer()
+                                Text("× \(total.occurrences)")
+                                    .font(.ds(13, .bold)).foregroundStyle(DS.Glass.muted)
+                            }
+                            Text(Self.totalParts(total).joined(separator: " · "))
+                                .font(.ds(12.5, .semibold)).foregroundStyle(DS.Glass.muted)
+                        }
                     }
-                    Text(Self.totalParts(total).joined(separator: " · "))
-                        .font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.Colors.textPrimary)
-                }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(RoundedRectangle(cornerRadius: 14)
-                    .stroke(DS.Colors.accentPurple, lineWidth: selectedMovement == total.movement ? 2 : 0))
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(20)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: 28))
-        .overlay(RoundedRectangle(cornerRadius: 28).stroke(DS.Colors.glassBorder, lineWidth: 1))
+        .glassCard(radius: 28)
     }
 
     static func totalParts(_ total: MovementSummary) -> [String] {
@@ -133,54 +120,42 @@ public struct SessionSummaryView: View {
 
     private var blockList: some View {
         let longest = max(1, record.blockResults.map(\.duration).max() ?? 1)
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("BLOC PAR BLOC")
-                .font(.system(size: 12, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textSecondary)
+        return VStack(alignment: .leading, spacing: 8) {
+            SummaryCardTitle("BLOC PAR BLOC")
+                .padding(.bottom, 2)
             ForEach(record.blockResults) { block in
                 Button {
                     selectedMovement = nil
                     selectedBlock = (selectedBlock == block.id) ? nil : block.id
                 } label: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text(block.title)
-                                .font(.system(size: 16, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
-                                .lineLimit(1).minimumScaleFactor(0.7)
-                            Spacer()
-                            Text(RunFormat.elapsed(block.duration))
-                                .font(.system(size: 16, weight: .semibold).monospacedDigit()).foregroundStyle(DS.Colors.textSecondary)
+                    SummaryTile(selected: selectedBlock == block.id) {
+                        VStack(alignment: .leading, spacing: 7) {
+                            HStack {
+                                Text(block.title)
+                                    .font(.ds(13, .heavy)).foregroundStyle(DS.Glass.ink)
+                                    .lineLimit(1).minimumScaleFactor(0.7)
+                                Spacer()
+                                Text(RunFormat.elapsed(block.duration))
+                                    .font(.ds(13, .bold).monospacedDigit()).foregroundStyle(DS.Glass.muted)
+                            }
+                            GeometryReader { proxy in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(DS.Glass.ink.opacity(0.08))
+                                    Capsule()
+                                        .fill(block.isRest ? Color.white.opacity(0.9) : DS.Colors.stepPalette[0])
+                                        .frame(width: max(6, proxy.size.width * block.duration / longest))
+                                }
+                            }
+                            .frame(height: 9)
                         }
-                        GeometryReader { proxy in
-                            Capsule()
-                                .fill(block.isRest ? Color.white.opacity(0.7) : DS.Colors.accentPurple)
-                                .frame(width: max(6, proxy.size.width * block.duration / longest))
-                        }
-                        .frame(height: 6)
                     }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.white.opacity(0.45), in: RoundedRectangle(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14)
-                        .stroke(DS.Colors.accentPurple, lineWidth: selectedBlock == block.id ? 2 : 0))
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(20)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: 28))
-        .overlay(RoundedRectangle(cornerRadius: 28).stroke(DS.Colors.glassBorder, lineWidth: 1))
-    }
-
-    private func statCard(_ value: String, _ title: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(value)
-                .font(.system(size: 22, weight: .heavy).monospacedDigit()).foregroundStyle(DS.Colors.textPrimary)
-                .lineLimit(1).minimumScaleFactor(0.6)
-            Text(title).font(.system(size: 13)).foregroundStyle(DS.Colors.textSecondary)
-        }
-        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: 18))
+        .glassCard(radius: 28)
     }
 
     // MARK: - Texte à partager

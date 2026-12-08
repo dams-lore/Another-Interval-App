@@ -27,10 +27,10 @@ public struct PhotoImportView: View {
 
     public var body: some View {
         ZStack {
-            DS.Colors.backgroundGradient.ignoresSafeArea()
+            LiquidBackground(halos: Halo.flow)
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    BackButton(action: onClose)
+                    GlassIconButton("xmark", size: 40, action: onClose)
                     Spacer()
                 }
                 content
@@ -67,9 +67,9 @@ public struct PhotoImportView: View {
         case .idle:
             VStack(alignment: .leading, spacing: 16) {
                 Text("Importer une séance")
-                    .font(.system(size: 32, weight: .heavy)).foregroundStyle(DS.Colors.textPrimary)
+                    .font(.ds(32, .heavy)).foregroundStyle(DS.Glass.ink)
                 Text("Prends en photo le tableau ou la feuille de séance, ou choisis une photo de ta photothèque : l'IA la transforme en séance prête à lancer.")
-                    .font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
+                    .font(.ds(15)).foregroundStyle(DS.Glass.muted)
                 photoSources(retry: false)
             }
         case .checking:
@@ -80,9 +80,9 @@ public struct PhotoImportView: View {
             VStack(spacing: 16) {
                 ProgressView().controlSize(.large)
                 Text("Lecture en cours")
-                    .font(.system(size: 28, weight: .heavy)).foregroundStyle(DS.Colors.textPrimary)
+                    .font(.ds(28, .heavy)).foregroundStyle(DS.Glass.ink)
                 Text("L'IA reconstruit ta séance…")
-                    .font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
+                    .font(.ds(15)).foregroundStyle(DS.Glass.muted)
             }
             .frame(maxWidth: .infinity).padding(.top, 60)
         case .review(let workout):
@@ -90,9 +90,9 @@ public struct PhotoImportView: View {
         case .failed(let message):
             VStack(alignment: .leading, spacing: 16) {
                 Text("Import impossible")
-                    .font(.system(size: 28, weight: .heavy)).foregroundStyle(DS.Colors.textPrimary)
+                    .font(.ds(28, .heavy)).foregroundStyle(DS.Glass.ink)
                 Text(message)
-                    .font(.system(size: 15)).foregroundStyle(DS.Colors.accentError)
+                    .font(.ds(15)).foregroundStyle(DS.Colors.accentError)
                 photoSources(retry: true)
             }
         }
@@ -102,24 +102,24 @@ public struct PhotoImportView: View {
     private var consentContent: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Avant d'importer")
-                .font(.system(size: 32, weight: .heavy)).foregroundStyle(DS.Colors.textPrimary)
+                .font(.ds(32, .heavy)).foregroundStyle(DS.Glass.ink)
             VStack(alignment: .leading, spacing: 12) {
                 Text("Pour lire ta photo, Another Interval l'envoie à un service d'intelligence artificielle (Anthropic).")
                 Text("La photo n'est pas conservée : elle sert uniquement à reconnaître la séance, puis elle est supprimée.")
                 Text("Tu peux refuser : l'import par photo ne sera alors pas disponible, mais tu pourras toujours utiliser tes séances.")
             }
-            .font(.system(size: 16)).foregroundStyle(DS.Colors.textSecondary)
+            .font(.ds(16)).foregroundStyle(DS.Glass.muted)
             Button { Task { await viewModel.acceptConsent() } } label: {
                 Text("J'accepte")
-                    .font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
+                    .font(.ds(18, .bold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 56)
-                    .background(DS.Colors.accentGreen, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
+                    .glassCTA(radius: 28)
             }
             Button(action: onClose) {
                 Text("Non merci")
-                    .font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.Colors.textPrimary)
+                    .font(.ds(16, .semibold)).foregroundStyle(DS.Glass.ink)
                     .frame(maxWidth: .infinity).frame(height: 48)
-                    .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
+                    .glassCard(radius: 24, blur: false)
             }
         }
     }
@@ -131,21 +131,18 @@ public struct PhotoImportView: View {
             if hasCamera {
                 Button { showCamera = true } label: {
                     Label(retry ? "Reprendre une photo" : "Prendre une photo", systemImage: "camera.fill")
-                        .font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
+                        .font(.ds(18, .bold)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity).frame(height: 56)
-                        .background(DS.Colors.accentGreen, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
+                        .glassCTA(radius: 28)
                 }
             }
             PhotosPicker(selection: $pickerItem, matching: .images) {
                 Label(retry ? "Choisir une autre photo" : "Choisir dans la photothèque", systemImage: "photo.on.rectangle")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(hasCamera ? DS.Colors.textPrimary : .white)
+                    .font(.ds(18, .bold))
+                    .foregroundStyle(hasCamera ? DS.Glass.ink : .white)
                     .frame(maxWidth: .infinity).frame(height: 56)
-                    .background(
-                        hasCamera ? DS.Colors.glass : DS.Colors.accentGreen,
-                        in: RoundedRectangle(cornerRadius: DS.Radius.medium)
-                    )
             }
+            .importButton(primary: !hasCamera)
         }
     }
 
@@ -153,34 +150,34 @@ public struct PhotoImportView: View {
         VStack(alignment: .leading, spacing: 14) {
             TitleField(text: Binding(get: { workout.name }, set: { viewModel.rename($0) }))
             Text("Touche le titre pour le modifier")
-                .font(.system(size: 12)).foregroundStyle(DS.Colors.textTertiary)
+                .font(.ds(12)).foregroundStyle(DS.Glass.muted)
             ScrollView {
                 ForEach(Array(workout.recapSections.enumerated()), id: \.offset) { _, section in
                     RecapCard(header: section.header, lines: section.lines, footnote: section.footnote)
                 }
                 ForEach(workout.consistencyWarnings, id: \.self) { warning in
                     Label(warning, systemImage: "exclamationmark.triangle.fill")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.ds(14, .semibold))
                         .foregroundStyle(DS.Colors.accentOrange)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             Button { onStart(workout) } label: {
                 Text("Lancer la séance")
-                    .font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
+                    .font(.ds(18, .bold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 56)
-                    .background(DS.Colors.accentGreen, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
+                    .glassCTA(radius: 28)
             }
             if let onSave {
                 Button { onSave(workout) } label: {
                     Text("Enregistrer sans lancer")
-                        .font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.Colors.textPrimary)
+                        .font(.ds(16, .semibold)).foregroundStyle(DS.Glass.ink)
                         .frame(maxWidth: .infinity).frame(height: 48)
-                        .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
+                        .glassCard(radius: 24, blur: false)
                 }
             }
             Button("Recommencer", action: { pickerItem = nil; viewModel.reset() })
-                .font(.system(size: 15, weight: .semibold)).foregroundStyle(DS.Colors.textSecondary)
+                .font(.ds(15, .semibold)).foregroundStyle(DS.Glass.muted)
                 .frame(maxWidth: .infinity)
         }
     }
@@ -191,5 +188,13 @@ public struct PhotoImportView: View {
             return
         }
         await viewModel.importPhoto(data: ImageEncoding.jpegData(from: data))
+    }
+}
+
+@MainActor private extension View {
+    /// Bouton principal (violet) ou secondaire (verre) de l'import.
+    @ViewBuilder
+    func importButton(primary: Bool) -> some View {
+        if primary { glassCTA(radius: 28) } else { glassCard(radius: 24, blur: false) }
     }
 }

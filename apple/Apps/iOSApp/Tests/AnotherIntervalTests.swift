@@ -137,6 +137,7 @@ import TestSupport
         #expect(ProfileView.totalTimeText(seconds: 4 * 3600 + 20 * 60) == "4h20")
         #expect(ProfileView.totalTimeText(seconds: 45 * 60) == "45 min")
         #expect(ProfileView.totalTimeText(seconds: 0) == "0 min")
+        #expect(ProfileView.favoriteFormat(in: []) == nil)
     }
 
     @Test func skippingTheQuestionIsRemembered() {

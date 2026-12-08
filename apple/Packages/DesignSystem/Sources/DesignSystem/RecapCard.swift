@@ -16,26 +16,25 @@ public struct RecapCard: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(header)
-                .font(.system(size: 13, weight: .bold)).tracking(2)
-                .foregroundStyle(DS.Colors.textSecondary)
+                .font(.ds(10, .bold)).tracking(2)
+                .foregroundStyle(DS.Glass.muted)
             ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                 HStack(alignment: .firstTextBaseline, spacing: 16) {
                     Text("\(index + 1)")
-                        .font(.system(size: 16, weight: .bold)).foregroundStyle(DS.Colors.textSecondary)
+                        .font(.ds(16, .bold)).foregroundStyle(DS.Glass.violet)
                         .frame(width: 20, alignment: .leading)
                     Text(line)
-                        .font(.system(size: 24, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                        .font(.ds(22, .heavy)).tracking(-0.5).foregroundStyle(DS.Glass.ink)
                         .lineLimit(2).minimumScaleFactor(0.7)
                 }
             }
             if let footnote {
                 Text(footnote)
-                    .font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
+                    .font(.ds(13)).foregroundStyle(DS.Glass.muted)
             }
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: 28))
-        .overlay(RoundedRectangle(cornerRadius: 28).stroke(DS.Colors.glassBorder, lineWidth: 1))
+        .glassCard(radius: 26)
     }
 }

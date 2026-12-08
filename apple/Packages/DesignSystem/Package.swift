@@ -6,7 +6,7 @@ let package = Package(
     platforms: [.iOS(.v18), .watchOS(.v11), .macOS(.v15)],
     products: [.library(name: "DesignSystem", targets: ["DesignSystem"])],
     targets: [
-        .target(name: "DesignSystem"),
+        .target(name: "DesignSystem", resources: [.copy("Fonts")]),
         .testTarget(name: "DesignSystemTests", dependencies: ["DesignSystem"]),
     ]
 )

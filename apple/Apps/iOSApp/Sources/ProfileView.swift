@@ -2,35 +2,38 @@ import SwiftUI
 import Domain
 import DesignSystem
 
-/// Onglet Profile (Figma « Profile », sans emoji : icônes système). Polices : Manrope n'est pas encore embarquée.
+/// Onglet Profile (design Liquid Glass, artboard « Profile »).
 struct ProfileView: View {
     let profile: ProfileStore
     let sessions: [SessionRecord]
+    var workoutCount: Int = 0
 
     @State private var showRecords = false
 
     var body: some View {
         ZStack {
-            DS.Colors.backgroundGradient.ignoresSafeArea()
+            LiquidBackground(halos: Halo.profile)
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("Profile")
-                        .font(.system(size: 34, weight: .heavy)).tracking(-1.5)
-                        .foregroundStyle(DS.Colors.textPrimary)
-                    avatarCard
-                    stats
-                    group("PERSONAL") {
+                VStack(alignment: .leading, spacing: 0) {
+                    ScreenTitle("Profile").padding(.bottom, 20)
+                    avatarCard.padding(.bottom, 12)
+                    Eyebrow("Stats").padding(.bottom, 10)
+                    stats.padding(.bottom, 18)
+                    Eyebrow("Personal").padding(.bottom, 10)
+                    VStack(spacing: 0) {
                         Button { showRecords = true } label: {
                             row(icon: "figure.run", title: "Running Records", subtitle: profile.runningRecordsSummary, showsChevron: true)
                         }
                         .buttonStyle(.plain)
-                    }
-                    group("APP") {
+                        Rectangle().fill(DS.Glass.separator).frame(height: 1)
                         row(icon: "info.circle", title: "About intrvl", subtitle: ProfileView.versionText, showsChevron: false)
                     }
+                    .padding(.horizontal, 16).padding(.vertical, 4)
+                    .glassCard(radius: 26)
                 }
-                .padding(.horizontal, 22).padding(.top, 16).padding(.bottom, 24)
+                .padding(.horizontal, 22).padding(.top, 12)
             }
+            .contentMargins(.bottom, tabBarInset, for: .scrollContent)
         }
         .fullScreenCover(isPresented: $showRecords) {
             RunningRecordsView(profile: profile, onClose: { showRecords = false })
@@ -40,72 +43,72 @@ struct ProfileView: View {
     // MARK: - Blocs
 
     private var avatarCard: some View {
-        HStack(spacing: 18) {
+        HStack(spacing: 16) {
             Text(ProfileView.initial(for: profile.firstName))
-                .font(.system(size: 28, weight: .heavy)).tracking(-1)
+                .font(.ds(26, .heavy))
                 .foregroundStyle(Color.white)
                 .frame(width: 64, height: 64)
-                .background(DS.Colors.accentPurple.opacity(0.55), in: Circle())
-                .overlay(Circle().stroke(Color.white.opacity(0.5), lineWidth: 2))
-            VStack(alignment: .leading, spacing: 2) {
+                .glassCTA(radius: 32)
+            VStack(alignment: .leading, spacing: 3) {
                 Text(profile.firstName.isEmpty ? "Athlete" : profile.firstName)
-                    .font(.system(size: 22, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                    .font(.ds(20, .heavy)).tracking(-0.5).foregroundStyle(DS.Glass.ink)
                 Text("intrvl athlete")
-                    .font(.system(size: 12)).foregroundStyle(DS.Colors.textTertiary)
+                    .font(.ds(12)).foregroundStyle(DS.Glass.muted)
             }
             Spacer(minLength: 0)
         }
-        .padding(20)
-        .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.xl))
-        .overlay(RoundedRectangle(cornerRadius: DS.Radius.xl).stroke(DS.Colors.glassBorder, lineWidth: 1))
+        .padding(18)
+        .glassCard(radius: 28)
     }
 
     private var stats: some View {
-        HStack(spacing: 12) {
-            stat(value: "\(sessions.count)", label: "SESSIONS")
-            stat(value: ProfileView.totalTimeText(seconds: sessions.reduce(0) { $0 + $1.duration }), label: "TOTAL TIME")
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+            stat(value: "\(sessions.count)", label: "Sessions", tint: .forTime)
+            stat(value: ProfileView.totalTimeText(seconds: sessions.reduce(0) { $0 + $1.duration }), label: "Total time", tint: .intervals)
+            stat(value: "\(workoutCount)", label: "Workouts", tint: .amrap)
+            stat(value: ProfileView.favoriteFormat(in: sessions)?.label ?? "—", label: "Favorite format", tint: .forTime)
         }
     }
 
-    private func stat(value: String, label: String) -> some View {
-        VStack(spacing: 4) {
-            Text(value).font(.system(size: 24, weight: .heavy)).tracking(-0.5).foregroundStyle(DS.Colors.textPrimary)
-            Text(label).font(.system(size: 10, weight: .semibold)).tracking(1).foregroundStyle(DS.Colors.textTertiary)
+    private func stat(value: String, label: String, tint: DS.Tint) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(value).font(.ds(24, .heavy)).tracking(-1).foregroundStyle(DS.Glass.ink)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).font(.ds(11, .semibold)).tracking(0.5).foregroundStyle(DS.Glass.muted)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.chip))
-        .overlay(RoundedRectangle(cornerRadius: DS.Radius.chip).stroke(DS.Colors.glassBorder, lineWidth: 1))
-    }
-
-    private func group<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.system(size: 10, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textTertiary)
-            content()
-        }
+        .glassCard(radius: 24, tint: tint, blur: false)
     }
 
     private func row(icon: String, title: String, subtitle: String, showsChevron: Bool) -> some View {
         HStack(spacing: 14) {
             Image(systemName: icon)
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(DS.Colors.accentPurple)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(DS.Glass.violet)
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 15, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
-                Text(subtitle).font(.system(size: 12)).foregroundStyle(DS.Colors.textTertiary).lineLimit(1)
+                Text(title).font(.ds(14, .bold)).foregroundStyle(DS.Glass.ink)
+                Text(subtitle).font(.ds(11)).foregroundStyle(DS.Glass.muted).lineLimit(1)
             }
             Spacer(minLength: 0)
             if showsChevron {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(DS.Colors.textFaint)
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(DS.Glass.muted)
             }
         }
-        .padding(16)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
-        .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
-        .overlay(RoundedRectangle(cornerRadius: DS.Radius.medium).stroke(DS.Colors.glassBorder, lineWidth: 1))
         .contentShape(Rectangle())
+    }
+
+    /// Format le plus fait (égalité : le plus récent des ex æquo).
+    static func favoriteFormat(in sessions: [SessionRecord]) -> (format: WorkoutFormat, label: String)? {
+        guard !sessions.isEmpty else { return nil }
+        let counts = Dictionary(grouping: sessions, by: { $0.workout.format }).mapValues(\.count)
+        let best = counts.values.max() ?? 0
+        let recent = sessions.sorted { $0.startedAt > $1.startedAt }.first { counts[$0.workout.format] == best }
+        return recent.map { ($0.workout.format, $0.workout.formatLabel) }
     }
 
     // MARK: - Règles d'affichage (testées)
@@ -141,14 +144,13 @@ struct RunningRecordsView: View {
 
     var body: some View {
         ZStack {
-            DS.Colors.backgroundGradient.ignoresSafeArea()
+            LiquidBackground(halos: Halo.flow)
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     BackButton(action: onClose)
-                    Text("Running Records")
-                        .font(.system(size: 34, weight: .heavy)).tracking(-1.5).foregroundStyle(DS.Colors.textPrimary)
+                    ScreenTitle("Running Records")
                     Text("Ils servent à calculer tes allures cibles (ex. 95 % de ton allure 15 km, 90 % de ta VMA). Vide au départ : renseigne-les quand tu veux.")
-                        .font(.system(size: 13)).foregroundStyle(DS.Colors.textSecondary)
+                        .font(.ds(13)).foregroundStyle(DS.Glass.muted)
 
                     field("VMA (km/h)", placeholder: "ex. 15.2", text: $vma, hint: vmaHint)
                     field("5 km", placeholder: "mm:ss, ex. 23:00", text: $five, hint: timeHint(five))
@@ -167,15 +169,14 @@ struct RunningRecordsView: View {
 
     private func field(_ title: String, placeholder: String, text: Binding<String>, hint: String?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title.uppercased()).font(.system(size: 10, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textTertiary)
+            Eyebrow(title)
             TextField(placeholder, text: text)
                 .keyboardType(.numbersAndPunctuation)
-                .font(.system(size: 20, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                .font(.ds(20, .bold)).foregroundStyle(DS.Glass.ink)
                 .padding(16)
-                .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
-                .overlay(RoundedRectangle(cornerRadius: DS.Radius.medium).stroke(DS.Colors.glassBorder, lineWidth: 1))
+                .glassCard(radius: 22, blur: false)
             if let hint {
-                Text(hint).font(.system(size: 12)).foregroundStyle(DS.Colors.textTertiary)
+                Text(hint).font(.ds(12)).foregroundStyle(DS.Glass.muted)
             }
         }
     }
