@@ -273,9 +273,16 @@ struct RootView: View {
 /// Garde le ViewModel de la séance en vie pendant toute la présentation.
 /// Les séances « Every X × N » (EMOM) ouvrent leur parcours dédié, les autres l'écran de séance classique.
 struct RunHost: View {
-    @State private var runModel: MultiPartRunViewModel
+    @State private var setupModel: WorkoutSetupViewModel
+    @State private var runModel: MultiPartRunViewModel?
     @State private var everyModel: EveryXViewModel
     private let isEveryX: Bool
+    private let runner: RunnerProfile
+    private let heartRate: any HeartRateSource
+    private let erg: any ErgSource
+    private let wearable: any WearableLink
+    private let onSessionFinished: @MainActor (SessionRecord) -> Void
+    private let onSave: @MainActor (Workout) -> Void
     let onClose: () -> Void
 
     init(
@@ -288,16 +295,22 @@ struct RunHost: View {
         onSave: @escaping @MainActor (Workout) -> Void,
         onClose: @escaping () -> Void
     ) {
-        _runModel = State(initialValue: MultiPartRunViewModel(workout: workout, profile: runner, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished))
+        _setupModel = State(initialValue: WorkoutSetupViewModel(workout: workout))
         _everyModel = State(initialValue: EveryXViewModel(workout: workout, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished, onSave: onSave, heartRate: heartRate, erg: erg, wearable: wearable))
         isEveryX = workout.format == .emom && !workout.steps.isEmpty && !workout.isMultiPart
+        self.runner = runner
+        self.heartRate = heartRate
+        self.erg = erg
+        self.wearable = wearable
+        self.onSessionFinished = onSessionFinished
+        self.onSave = onSave
         self.onClose = onClose
     }
 
     var body: some View {
         if isEveryX {
             EveryXView(model: everyModel, onClose: onClose)
-        } else {
+        } else if let runModel {
             RunView(
                 viewModel: runModel.current,
                 partLabel: runModel.partLabel,
@@ -306,6 +319,25 @@ struct RunHost: View {
                 onClose: onClose
             )
             .id(runModel.partIndex)
+        } else {
+            // Même écran avant départ pour tous les formats (comme les Every X).
+            WorkoutSetupView(
+                model: setupModel,
+                heartRate: heartRate,
+                erg: erg,
+                wearable: wearable,
+                onStart: { workout, countdown in
+                    onSave(workout)
+                    let model = MultiPartRunViewModel(
+                        workout: workout, countdown: countdown, profile: runner,
+                        guidance: SystemGuidanceOutput(), location: CoreLocationSource(), onFinished: onSessionFinished
+                    )
+                    runModel = model
+                    model.start()
+                },
+                onSave: { onSave($0) },
+                onClose: onClose
+            )
         }
     }
 }

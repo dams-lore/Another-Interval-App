@@ -3,16 +3,10 @@ import Observation
 import Domain
 import TimerEngine
 
-public enum RunDisplayMode: String, Sendable, CaseIterable {
-    case compact
-    case gym
-}
-
 /// ViewModel de l'écran de séance : ne parle qu'au Domain et au TimerEngine.
 @MainActor @Observable
 public final class RunViewModel {
     public let workout: Workout
-    public var displayMode: RunDisplayMode = .compact
     public private(set) var state: RunState = .idle
     /// Exercice en cours dans le tour (AMRAP). Repart à 0 à chaque tour terminé.
     public private(set) var currentStepIndex = 0
@@ -26,6 +20,11 @@ public final class RunViewModel {
     private let onEnded: (@MainActor (_ elapsed: TimeInterval, _ roundsCompleted: Int) -> Void)?
     private var startedAt: Date?
     private var reported = false
+    private let profile: RunnerProfile?
+    private let location: (any LocationSource)?
+    private var tracker = DistanceTracker()
+    private var trackedBlock = -1
+    private var lastSampleT: TimeInterval?
 
     public init(
         workout: Workout,
@@ -33,10 +32,13 @@ public final class RunViewModel {
         countdown: TimeInterval = 10,
         profile: RunnerProfile? = nil,
         guidance: (any GuidanceOutput)? = nil,
+        location: (any LocationSource)? = nil,
         onFinished: (@MainActor (SessionRecord) -> Void)? = nil,
         onEnded: (@MainActor (_ elapsed: TimeInterval, _ roundsCompleted: Int) -> Void)? = nil
     ) {
         self.onEnded = onEnded
+        self.profile = profile
+        self.location = location
         self.workout = workout
         self.clock = clock
         self.guidance = guidance
@@ -49,6 +51,7 @@ public final class RunViewModel {
     /// Met à jour l'état affiché et déclenche les bips / vibrations (une seule fois par événement).
     public func refresh() {
         state = engine.state(at: clock.now())
+        trackDistance()
         for event in detector.events(for: state) {
             guidance?.play(Self.cue(for: event))
         }
@@ -59,6 +62,7 @@ public final class RunViewModel {
     private func reportIfFinished() {
         guard state.phase == .finished, !reported, let startedAt else { return }
         reported = true
+        location?.stop()
         onEnded?(state.elapsed, state.roundsCompleted)
         guard state.elapsed >= 5 else { return }
         onFinished?(SessionRecord(workout: workout, startedAt: startedAt, duration: state.elapsed, roundsCompleted: state.roundsCompleted))
@@ -76,6 +80,7 @@ public final class RunViewModel {
 
     public func start() {
         startedAt = clock.now()
+        if hasDistanceBlocks { location?.start() }
         engine.start(at: clock.now())
         refresh()
     }
@@ -103,6 +108,52 @@ public final class RunViewModel {
         engine.finish(at: clock.now())
         refresh()
     }
+
+    // MARK: - Distance et vitesse (blocs de course)
+
+    private var hasDistanceBlocks: Bool { workout.steps.contains { $0.type == .distance } }
+
+    private var currentDistanceStep: Step? {
+        guard state.phase == .running || state.phase == .paused, let step = currentStep, step.type == .distance else { return nil }
+        return step
+    }
+
+    /// Alimente le suivi de distance avec le dernier point GPS (repart de zéro à chaque bloc).
+    private func trackDistance() {
+        guard currentDistanceStep != nil else { return }
+        if trackedBlock != state.blockIndex {
+            trackedBlock = state.blockIndex
+            tracker.reset()
+            lastSampleT = nil
+        }
+        guard state.phase == .running, let sample = location?.latest, sample.t != lastSampleT else { return }
+        lastSampleT = sample.t
+        tracker.add(sample)
+    }
+
+    /// Vrai pour un bloc de distance : l'écran affiche distance, vitesse cible et vitesse réelle.
+    public var showsPace: Bool { currentDistanceStep != nil }
+
+    /// « 412 / 1000 m ».
+    public var distanceProgressText: String? {
+        guard let step = currentDistanceStep, let total = step.distanceMeters else { return nil }
+        return "\(Int(min(tracker.distanceMeters, total).rounded())) / \(Int(total.rounded())) m"
+    }
+
+    /// « 13,5 km/h · 4:26 /km » d'après le profil (`nil` si pas d'intensité ou de record).
+    public var targetPaceText: String? {
+        guard let intensity = currentDistanceStep?.intensity, let profile,
+              let speed = profile.targetSpeed(for: intensity) else { return nil }
+        return "\(PaceFormat.speed(kmh: speed)) km/h · \(PaceFormat.pace(secondsPerKm: 3600 / speed)) /km"
+    }
+
+    /// Vitesse réelle mesurée par le GPS (`nil` : pas de signal ou accès refusé).
+    public var realPaceText: String? {
+        guard currentDistanceStep != nil, let speed = tracker.currentSpeedKmh, speed > 0.5 else { return nil }
+        return "\(PaceFormat.speed(kmh: speed)) km/h · \(PaceFormat.pace(secondsPerKm: 3600 / speed)) /km"
+    }
+
+    public var locationDenied: Bool { currentDistanceStep != nil && location?.isAuthorized == false }
 
     // MARK: - Valeurs affichées
 

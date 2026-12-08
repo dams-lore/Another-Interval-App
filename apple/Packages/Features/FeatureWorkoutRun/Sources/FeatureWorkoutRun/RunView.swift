@@ -29,22 +29,19 @@ public struct RunView: View {
 
     public var body: some View {
         let counting = viewModel.isCountdown
-        // Pendant le compte à rebours, on affiche toujours l'écran rose « Get Ready » (encre noire, comme le mode gym).
-        let gym = viewModel.displayMode == .gym || counting
+        // Un seul écran de séance : fond vert (encre noire). Pendant le compte à rebours : fond rose « Get Ready ».
         ZStack {
             if counting {
                 DS.Colors.countdownBackground.ignoresSafeArea()
-            } else if gym {
-                DS.Colors.gymBackground.ignoresSafeArea()
             } else {
-                DS.Colors.backgroundGradient.ignoresSafeArea()
+                DS.Colors.gymBackground.ignoresSafeArea()
             }
             VStack(alignment: .leading, spacing: 0) {
-                topBar(gym: gym)
-                if counting { countdownContent } else if gym { gymContent } else { compactContent }
+                topBar
+                if counting { countdownContent } else { mainContent }
                 Spacer(minLength: 8)
-                progressBar(gym: gym)
-                controls(gym: gym)
+                if !counting { progressBar }
+                controls
             }
             .padding(.bottom, 12)
         }
@@ -66,84 +63,33 @@ public struct RunView: View {
         if let onStop { onStop() } else { viewModel.stop() }
     }
 
+    /// Un seul style d'écran (vert, encre noire) : les helpers de style n'ont plus qu'une variante.
+    private var gym: Bool { true }
+
     // MARK: - Barre du haut
 
-    private func topBar(gym: Bool) -> some View {
+    private var topBar: some View {
         HStack(spacing: 6) {
             Button(action: { stopRun(); onClose() }) {
                 Text("■  Stop")
-                    .font(.system(size: gym ? 14 : 15, weight: .bold))
-                    .foregroundStyle(gym ? Color.black : DS.Colors.accentError)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(Color.black)
                     .padding(.horizontal, 12).padding(.vertical, 10)
-                    .background(gym ? Color.black.opacity(0.12) : DS.Colors.accentError.opacity(0.14),
-                                in: RoundedRectangle(cornerRadius: DS.Radius.chip))
+                    .background(Color.black.opacity(0.12), in: RoundedRectangle(cornerRadius: DS.Radius.chip))
             }
             Spacer()
-            if gym {
-                Text(viewModel.roundText)
-                    .font(.system(size: 14, weight: .heavy))
-                    .foregroundStyle(DS.Colors.gymBackground)
-                    .padding(.horizontal, 14).padding(.vertical, 7)
-                    .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: DS.Radius.chip))
-            } else {
-                if let partLabel { pill(partLabel) }
-                pill(viewModel.roundText)
-                pill(viewModel.totalTimerText)
-            }
-            modePill(gym: gym)
+            if let partLabel { topPill(partLabel) }
+            topPill(viewModel.roundText)
         }
         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
     }
 
-    private func pill(_ text: String) -> some View {
+    private func topPill(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 14, weight: .bold).monospacedDigit())
-            .foregroundStyle(DS.Colors.textPrimary)
-            .padding(.horizontal, 10).padding(.vertical, 7)
-            .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.chip))
-    }
-
-    private func modePill(gym: Bool) -> some View {
-        Button {
-            viewModel.displayMode = gym ? .compact : .gym
-        } label: {
-            HStack(spacing: 4) {
-                Text("compact").fontWeight(gym ? .semibold : .bold)
-                    .foregroundStyle(gym ? Color.black.opacity(0.35) : DS.Colors.textPrimary)
-                Text("|").foregroundStyle(gym ? Color.black.opacity(0.25) : DS.Colors.textFaint)
-                Text("gym").fontWeight(gym ? .heavy : .regular)
-                    .foregroundStyle(gym ? Color.black : DS.Colors.textTertiary)
-            }
-            .font(.system(size: 11))
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(gym ? Color.black.opacity(0.12) : DS.Colors.glassSoft,
-                        in: RoundedRectangle(cornerRadius: DS.Radius.chip))
-        }
-    }
-
-    // MARK: - Mode compact
-
-    @ViewBuilder
-    private var compactContent: some View {
-        if viewModel.showsExerciseList { exerciseCompactContent } else { blockCompactContent }
-    }
-
-    /// For Time / AMRAP : le nom de la séance, la liste des exercices (centrée) et le chrono dans l'anneau.
-    private var exerciseCompactContent: some View {
-        VStack(spacing: 14) {
-            Text(viewModel.workout.name)
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(DS.Colors.textSecondary)
-                .padding(.horizontal, 10).padding(.vertical, 5)
-                .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.chip))
-            Text(viewModel.blockCounterText)
-                .font(.system(size: 12, weight: .bold)).tracking(2)
-                .foregroundStyle(DS.Colors.textSecondary)
-            exerciseList(gym: false)
-            ring
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 20).padding(.top, 20)
+            .font(.system(size: 14, weight: .heavy))
+            .foregroundStyle(DS.Colors.gymBackground)
+            .padding(.horizontal, 14).padding(.vertical, 7)
+            .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: DS.Radius.chip))
     }
 
     /// Une ligne par exercice, centrée ; l'exercice en cours est en gras et plus gros (AMRAP).
@@ -162,56 +108,6 @@ public struct RunView: View {
             }
         }
         .frame(maxWidth: .infinity)
-    }
-
-    private var blockCompactContent: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(viewModel.workout.name)
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(DS.Colors.textSecondary)
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.chip))
-                Text(viewModel.blockCounterText)
-                    .font(.system(size: 11, weight: .bold)).tracking(2)
-                    .foregroundStyle(DS.Colors.textSecondary)
-                Text(viewModel.blockTitle)
-                    .font(.system(size: 44, weight: .heavy)).tracking(-2)
-                    .foregroundStyle(DS.Colors.textPrimary)
-                    .minimumScaleFactor(0.6).lineLimit(2)
-                ForEach(viewModel.blockLines, id: \.self) { line in
-                    Text(line)
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(DS.Colors.textSecondary)
-                }
-            }
-            .padding(.horizontal, 28).padding(.top, 28)
-
-            VStack(spacing: 4) {
-                Text("BLOC")
-                    .font(.system(size: 11, weight: .bold)).tracking(2)
-                    .foregroundStyle(DS.Colors.textSecondary)
-                ring
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.top, 16)
-        }
-    }
-
-    private var ring: some View {
-        ZStack {
-            Circle().stroke(Color.white.opacity(0.45), lineWidth: 12)
-            if let progress = viewModel.blockProgress {
-                Circle()
-                    .trim(from: 0, to: progress)
-                    .stroke(DS.Colors.accentGreen, style: StrokeStyle(lineWidth: 12, lineCap: .butt))
-                    .rotationEffect(.degrees(-90))
-            }
-            // Règle critique n° 3 : même taille minutes / secondes, seule la graisse change.
-            timerText(viewModel.mainTimerText, size: viewModel.showsExerciseList ? 56 : 36, minutesWeight: .bold, secondsWeight: .ultraLight)
-        }
-        .frame(width: 236, height: 236)
-        .padding(12)
     }
 
     // MARK: - Compte à rebours
@@ -236,9 +132,9 @@ public struct RunView: View {
         .frame(maxWidth: .infinity)
     }
 
-    // MARK: - Mode gym
+    // MARK: - Écran de séance
 
-    private var gymContent: some View {
+    private var mainContent: some View {
         VStack(spacing: 8) {
             Text(viewModel.totalTimerText)
                 .font(.system(size: 32, weight: .bold).monospacedDigit())
@@ -272,6 +168,7 @@ public struct RunView: View {
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(Color.black.opacity(0.6))
                     }
+                    paceInfo(primary: Color.black, secondary: Color.black.opacity(0.6))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 28)
@@ -282,7 +179,7 @@ public struct RunView: View {
     // MARK: - Progression et commandes
 
     @ViewBuilder
-    private func progressBar(gym: Bool) -> some View {
+    private var progressBar: some View {
         if let overall = viewModel.overallProgress {
             HStack(spacing: 12) {
                 GeometryReader { proxy in
@@ -303,13 +200,16 @@ public struct RunView: View {
     }
 
     @ViewBuilder
-    private func controls(gym: Bool) -> some View {
+    private var controls: some View {
         let phase = viewModel.state.phase
         VStack(spacing: 12) {
             if phase == .idle {
                 bigButton("▶  Démarrer", gym: gym) { startRun() }
             } else if viewModel.isFinished {
                 bigButton("Terminé", gym: gym) { onClose() }
+            } else if viewModel.isCountdown {
+                // Compte à rebours : seulement la pause, en bas à droite.
+                HStack { Spacer(); pauseButton(gym: true) }
             } else {
                 HStack(spacing: 10) {
                     bigButton(viewModel.advanceLabel, gym: gym) { viewModel.advance() }
@@ -355,5 +255,27 @@ public struct RunView: View {
             Text(seconds).font(.system(size: size, weight: secondsWeight).monospacedDigit())
         }
         .foregroundStyle(DS.Colors.textPrimary)
+    }
+
+    /// Distance parcourue, vitesse cible (d'après le profil) et vitesse réelle (GPS) pendant un bloc de course.
+    @ViewBuilder
+    private func paceInfo(primary: Color, secondary: Color) -> some View {
+        if viewModel.showsPace {
+            VStack(alignment: .leading, spacing: 4) {
+                if let distance = viewModel.distanceProgressText {
+                    Text(distance).font(.system(size: 22, weight: .heavy)).foregroundStyle(primary)
+                }
+                if let target = viewModel.targetPaceText {
+                    Text("Cible  \(target)").font(.system(size: 15, weight: .semibold)).foregroundStyle(secondary)
+                }
+                if viewModel.locationDenied {
+                    Text("Position refusée : active-la dans Réglages pour voir ta vitesse.")
+                        .font(.system(size: 13, weight: .medium)).foregroundStyle(secondary)
+                } else {
+                    Text("Réel  \(viewModel.realPaceText ?? "…")").font(.system(size: 15, weight: .semibold)).foregroundStyle(primary)
+                }
+            }
+            .padding(.top, 6)
+        }
     }
 }
