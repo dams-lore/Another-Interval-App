@@ -70,7 +70,8 @@ public struct RunView: View {
 
     private var topBar: some View {
         HStack(spacing: 6) {
-            Button(action: { stopRun(); onClose() }) {
+            // Avec `onStop` (séance pilotée de l'extérieur), c'est l'hôte qui affiche le récap ; sinon on ferme.
+            Button(action: { stopRun(); if onStop == nil { onClose() } }) {
                 Text("■  Stop")
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(Color.black)
@@ -173,6 +174,21 @@ public struct RunView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 28)
             }
+        }
+        .overlay(alignment: .bottomTrailing) { heartRateBadge }
+    }
+
+    /// FC en direct, en bas à droite (en miroir de la distance / des reps à gauche), pour tous les formats.
+    @ViewBuilder
+    private var heartRateBadge: some View {
+        if let bpm = viewModel.currentBPM {
+            VStack(alignment: .trailing, spacing: 0) {
+                Text("\(bpm)")
+                    .font(.system(size: 44, weight: .heavy).monospacedDigit()).foregroundStyle(Color.black)
+                Text("♥ BPM")
+                    .font(.system(size: 12, weight: .bold)).tracking(2).foregroundStyle(Color.black.opacity(0.55))
+            }
+            .padding(.trailing, 28)
         }
     }
 

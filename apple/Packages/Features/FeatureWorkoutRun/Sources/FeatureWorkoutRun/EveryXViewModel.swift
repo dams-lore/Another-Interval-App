@@ -398,6 +398,9 @@ public final class EveryXViewModel {
     public var currentBPM: Int? { heartRate?.bpm }
 
     /// Enregistre la séance seulement si l'athlète a vraiment fait quelque chose.
+    /// Vrai si au moins un set a été commencé ou fini : il y a alors un récap à montrer après Stop.
+    public var hasActivity: Bool { results.contains { $0.isCompleted || !$0.splits.isEmpty } || currentSplits.count > 0 }
+
     private func reportResult() {
         let didSomething = results.contains { $0.isCompleted || !$0.splits.isEmpty }
         guard didSomething, let startedAt else { return }

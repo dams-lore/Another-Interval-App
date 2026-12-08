@@ -124,15 +124,23 @@ struct HeartRateCard: View {
     let interval: TimeInterval
     /// Set sélectionné (index) ou `nil` pour toute la séance.
     let selectedSet: Int?
+    /// Plage de temps mise en avant (un bloc touché dans « Bloc par bloc ») : prioritaire sur `selectedSet`.
+    var highlightRange: ClosedRange<TimeInterval>?
+    var highlightLabel: String?
+    /// Plusieurs plages mises en avant (un mouvement touché dans « Par mouvement ») : prioritaires sur les autres.
+    var highlightRanges: [ClosedRange<TimeInterval>] = []
 
-    private var range: ClosedRange<TimeInterval>? {
-        guard let selectedSet else { return nil }
-        return (Double(selectedSet) * interval)...(Double(selectedSet + 1) * interval)
+    private var ranges: [ClosedRange<TimeInterval>] {
+        if !highlightRanges.isEmpty { return highlightRanges }
+        if let highlightRange { return [highlightRange] }
+        guard let selectedSet else { return [] }
+        return [(Double(selectedSet) * interval)...(Double(selectedSet + 1) * interval)]
     }
 
     private var stats: HeartRateStats? {
-        if let range { return HeartRateStats(samples: samples, from: range.lowerBound, to: range.upperBound) }
-        return HeartRateStats(samples: samples)
+        let ranges = ranges
+        if ranges.isEmpty { return HeartRateStats(samples: samples) }
+        return HeartRateStats(samples: samples.filter { sample in ranges.contains { sample.t >= $0.lowerBound && sample.t <= $0.upperBound } })
     }
 
     var body: some View {
@@ -141,18 +149,18 @@ struct HeartRateCard: View {
                 Text("FRÉQUENCE CARDIAQUE")
                     .font(.system(size: 14, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textSecondary)
                 Spacer()
-                Text(selectedSet.map { "SET \($0 + 1)" } ?? "SÉANCE ENTIÈRE")
+                Text(highlightLabel ?? selectedSet.map { "SET \($0 + 1)" } ?? "SÉANCE ENTIÈRE")
                     .font(.system(size: 12, weight: .bold)).foregroundStyle(DS.Colors.accentPurple)
             }
             if let stats {
                 Text("moy. \(stats.average) bpm · max \(stats.maximum)")
                     .font(.system(size: 22, weight: .heavy)).foregroundStyle(DS.Colors.textPrimary)
             } else {
-                Text("Pas de mesure sur ce set.")
+                Text("Pas de mesure sur ce bloc.")
                     .font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
             }
             Chart {
-                if let range {
+                ForEach(Array(ranges.enumerated()), id: \.offset) { _, range in
                     RectangleMark(xStart: .value("Début", range.lowerBound), xEnd: .value("Fin", range.upperBound))
                         .foregroundStyle(DS.Colors.accentPurple.opacity(0.18))
                 }

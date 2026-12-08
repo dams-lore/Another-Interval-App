@@ -311,14 +311,19 @@ struct RunHost: View {
         if isEveryX {
             EveryXView(model: everyModel, onClose: onClose)
         } else if let runModel {
-            RunView(
-                viewModel: runModel.current,
-                partLabel: runModel.partLabel,
-                onStart: { runModel.start() },
-                onStop: { runModel.stopEarly() },
-                onClose: onClose
-            )
-            .id(runModel.partIndex)
+            if let record = runModel.record {
+                // Récap de fin pour toutes les séances (fin normale ou arrêt avec Stop).
+                SessionSummaryView(record: record, onClose: onClose)
+            } else {
+                RunView(
+                    viewModel: runModel.current,
+                    partLabel: runModel.partLabel,
+                    onStart: { runModel.start() },
+                    onStop: { runModel.stopEarly() },
+                    onClose: onClose
+                )
+                .id(runModel.partIndex)
+            }
         } else {
             // Même écran avant départ pour tous les formats (comme les Every X).
             WorkoutSetupView(
@@ -330,7 +335,7 @@ struct RunHost: View {
                     onSave(workout)
                     let model = MultiPartRunViewModel(
                         workout: workout, countdown: countdown, profile: runner,
-                        guidance: SystemGuidanceOutput(), location: CoreLocationSource(), onFinished: onSessionFinished
+                        guidance: SystemGuidanceOutput(), location: CoreLocationSource(), heartRate: heartRate, onFinished: onSessionFinished
                     )
                     runModel = model
                     model.start()

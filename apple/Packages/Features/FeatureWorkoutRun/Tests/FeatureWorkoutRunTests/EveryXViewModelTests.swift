@@ -31,6 +31,22 @@ import TestSupport
         model.tap()
     }
 
+    @Test func stopRightAwayHasNoRecapButAfterATapItDoes() {
+        let clock = TestClock()
+        let empty = makeModel(clock)
+        empty.start()
+        empty.stop()
+        #expect(!empty.hasActivity) // rien fait : on ferme
+
+        let clock2 = TestClock()
+        let model = makeModel(clock2)
+        model.start()
+        tap(model, clock2, after: 40)
+        model.stop()
+        #expect(model.isFinished)
+        #expect(model.hasActivity) // un récap à montrer
+    }
+
     @Test func recapDescribesTheSession() {
         let model = makeModel(TestClock())
         #expect(model.setCount == 3)

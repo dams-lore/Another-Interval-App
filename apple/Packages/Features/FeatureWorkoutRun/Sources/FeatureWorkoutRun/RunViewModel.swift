@@ -22,6 +22,13 @@ public final class RunViewModel {
     private var reported = false
     private let profile: RunnerProfile?
     private let location: (any LocationSource)?
+    private let heartRate: (any HeartRateSource)?
+    /// Mesures de FC de cette partie (une par seconde, `t` = secondes depuis le départ du chrono).
+    public private(set) var hrSamples: [HRSample] = []
+    private var lastHRSampleTime: TimeInterval = -.infinity
+    /// Blocs terminés de cette partie (`start` / `end` en secondes depuis le départ du chrono).
+    public private(set) var blocks: [BlockResult] = []
+    private var openBlock: (key: Int, title: String, isRest: Bool, items: [BlockItem], start: TimeInterval)?
     private var tracker = DistanceTracker()
     private var trackedBlock = -1
     private var lastSampleT: TimeInterval?
@@ -33,12 +40,14 @@ public final class RunViewModel {
         profile: RunnerProfile? = nil,
         guidance: (any GuidanceOutput)? = nil,
         location: (any LocationSource)? = nil,
+        heartRate: (any HeartRateSource)? = nil,
         onFinished: (@MainActor (SessionRecord) -> Void)? = nil,
         onEnded: (@MainActor (_ elapsed: TimeInterval, _ roundsCompleted: Int) -> Void)? = nil
     ) {
         self.onEnded = onEnded
         self.profile = profile
         self.location = location
+        self.heartRate = heartRate
         self.workout = workout
         self.clock = clock
         self.guidance = guidance
@@ -52,6 +61,8 @@ public final class RunViewModel {
     public func refresh() {
         state = engine.state(at: clock.now())
         trackDistance()
+        recordHeartRate()
+        trackBlocks()
         for event in detector.events(for: state) {
             guidance?.play(Self.cue(for: event))
         }
@@ -65,7 +76,7 @@ public final class RunViewModel {
         location?.stop()
         onEnded?(state.elapsed, state.roundsCompleted)
         guard state.elapsed >= 5 else { return }
-        onFinished?(SessionRecord(workout: workout, startedAt: startedAt, duration: state.elapsed, roundsCompleted: state.roundsCompleted))
+        onFinished?(SessionRecord(workout: workout, startedAt: startedAt, duration: state.elapsed, roundsCompleted: state.roundsCompleted, hrSamples: hrSamples, blockResults: blocks))
     }
 
     static func cue(for event: RunEvent) -> GuidanceCue {
@@ -109,12 +120,64 @@ public final class RunViewModel {
         refresh()
     }
 
+    // MARK: - Fréquence cardiaque
+
+    /// Dernière FC reçue (`nil` : pas de capteur connecté).
+    public var currentBPM: Int? { heartRate?.bpm }
+
+    /// Une mesure par seconde, seulement pendant que le chrono tourne.
+    private func recordHeartRate() {
+        guard state.phase == .running, let bpm = heartRate?.bpm else { return }
+        let t = state.elapsed
+        guard t - lastHRSampleTime >= 1 else { return }
+        lastHRSampleTime = t
+        hrSamples.append(HRSample(t: t, bpm: bpm))
+    }
+
+    // MARK: - Blocs effectués
+
+    private var blockKey: Int {
+        isCyclic ? state.roundIndex * max(1, configuration.cycle.count) + state.blockIndex : state.roundsCompleted
+    }
+
+    private func blockInfo(for key: Int) -> (title: String, isRest: Bool, items: [BlockItem]) {
+        let all = workout.steps.filter { !$0.isRest }.map { BlockItem(step: $0) }
+        if isCyclic, !workout.steps.isEmpty {
+            let step = workout.steps[key % workout.steps.count]
+            if configuration.format == .emom { return ("Intervalle \(key / max(1, workout.steps.count) + 1)", false, all) }
+            return (StepFormat.line(for: step, includeNotes: false), step.isRest, step.isRest ? [] : [BlockItem(step: step)])
+        }
+        if configuration.format == .forTime, (workout.rounds ?? 1) <= 1 {
+            return (workout.steps.map { StepFormat.line(for: $0, includeNotes: false) }.joined(separator: " · "), false, all)
+        }
+        return ("Tour \(key + 1)", false, all)
+    }
+
+    /// Ferme le bloc précédent quand on passe au suivant (ou à la fin) et ouvre le nouveau.
+    private func trackBlocks() {
+        guard state.phase == .running || state.phase == .finished else { return }
+        let now = state.elapsed
+        let key = blockKey
+        if let open = openBlock, open.key != key || state.phase == .finished {
+            if now - open.start >= 0.5 {
+                blocks.append(BlockResult(title: open.title, start: open.start, end: now, isRest: open.isRest, items: open.items))
+            }
+            openBlock = nil
+        }
+        if openBlock == nil, state.phase == .running {
+            let info = blockInfo(for: key)
+            openBlock = (key, info.title, info.isRest, info.items, now)
+        }
+    }
+
     // MARK: - Distance et vitesse (blocs de course)
 
     private var hasDistanceBlocks: Bool { workout.steps.contains { $0.type == .distance } }
 
     private var currentDistanceStep: Step? {
         guard state.phase == .running || state.phase == .paused, let step = currentStep, step.type == .distance else { return nil }
+        // Le GPS n'a de sens que pour une course : pas pour un rameur, un ski ou un carry.
+        guard step.intensity != nil || step.isRunLike else { return nil }
         return step
     }
 
@@ -149,7 +212,7 @@ public final class RunViewModel {
 
     /// Vitesse réelle mesurée par le GPS (`nil` : pas de signal ou accès refusé).
     public var realPaceText: String? {
-        guard currentDistanceStep != nil, let speed = tracker.currentSpeedKmh, speed > 0.5 else { return nil }
+        guard currentDistanceStep != nil, let speed = tracker.currentSpeedKmh, speed >= 3 else { return nil }
         return "\(PaceFormat.speed(kmh: speed)) km/h · \(PaceFormat.pace(secondsPerKm: 3600 / speed)) /km"
     }
 
@@ -235,8 +298,12 @@ public final class RunViewModel {
     /// Exercice à surligner (`nil` si on ne suit pas les exercices un par un).
     public var highlightedStepIndex: Int? { tracksSteps ? currentStepIndex : nil }
 
+    /// For Time sans tours : un seul tap pour dire « c'est fini » (pas un tap par répétition).
+    private var finishesOnTap: Bool { configuration.format == .forTime && (workout.rounds ?? 1) <= 1 }
+
     public var advanceLabel: String {
         if !isCyclic {
+            if finishesOnTap { return "✓  Terminé" }
             guard tracksSteps else { return "＋  Tour" }
             return currentStepIndex < workout.steps.count - 1 ? "✓  Exo suivant" : "＋  Tour terminé"
         }
@@ -245,7 +312,9 @@ public final class RunViewModel {
 
     /// Bouton principal : bloc suivant (EMOM, fractionné) ou +1 tour (For Time, AMRAP).
     public func advance() {
-        if isCyclic {
+        if finishesOnTap {
+            stop()
+        } else if isCyclic {
             skip()
         } else if tracksSteps, currentStepIndex < workout.steps.count - 1 {
             currentStepIndex += 1

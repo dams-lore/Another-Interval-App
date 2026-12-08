@@ -103,7 +103,7 @@ struct EveryXSetupView: View {
                             if let watch = model.wearable {
                                 Button { watch.selectDevice() } label: {
                                     HStack {
-                                        Text("⌚  Montre Garmin")
+                                        Text("⌚  Watch")
                                             .font(.system(size: 18, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
                                         Spacer()
                                         Text(watch.statusText)
@@ -296,7 +296,7 @@ struct EveryXRunView: View {
 
     private func topBar(resting: Bool, ink: Color) -> some View {
         HStack {
-            pill("Stop", ink: ink, resting: resting) { model.stop(); onClose() }
+            pill("Stop", ink: ink, resting: resting) { model.stop(); if !model.hasActivity { onClose() } }  // sinon la vue bascule sur le récap
             Spacer()
             if model.erg != nil {
                 Button { showErgPicker = true } label: {
@@ -488,6 +488,7 @@ public struct EveryXSummaryView: View {
     let onClose: () -> Void
 
     @State private var selectedSet: Int?
+    @State private var selectedMovement: String?
 
     /// `onRedo` : relance la séance telle quelle (affiché seulement depuis l'historique).
     /// `hrSamples` : fréquence cardiaque de la séance (courbe + détail par set en touchant un set).
@@ -530,7 +531,11 @@ public struct EveryXSummaryView: View {
                         statCard(summary.totalWorkTime > 0 ? summary.totalWorkTime : nil, "Temps total de travail")
                     }
                     if hrSamples.count >= 2 {
-                        HeartRateCard(samples: hrSamples, interval: workout.effectiveInterval, selectedSet: selectedSet)
+                        HeartRateCard(
+                            samples: hrSamples, interval: workout.effectiveInterval, selectedSet: selectedSet,
+                            highlightLabel: selectedMovement?.uppercased(),
+                            highlightRanges: selectedMovement.map { summary.ranges(forMovement: $0) } ?? []
+                        )
                     } else {
                         HeartRateEmptyCard()
                     }
@@ -591,6 +596,10 @@ public struct EveryXSummaryView: View {
                 Text("PAR MOUVEMENT")
                     .font(.system(size: 14, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textSecondary)
                 ForEach(totals) { total in
+                    Button {
+                        selectedSet = nil
+                        selectedMovement = (selectedMovement == total.movement) ? nil : total.movement
+                    } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 8) {
                             RoundedRectangle(cornerRadius: 4).fill(color(for: total.movement)).frame(width: 16, height: 16)
@@ -603,6 +612,12 @@ public struct EveryXSummaryView: View {
                         Text(MovementTotalText.parts(for: total).joined(separator: " · "))
                             .font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.Colors.textPrimary)
                     }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(RoundedRectangle(cornerRadius: 12)
+                        .stroke(DS.Colors.accentPurple, lineWidth: selectedMovement == total.movement ? 2 : 0))
+                    }
+                    .buttonStyle(.plain)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -660,6 +675,7 @@ public struct EveryXSummaryView: View {
         .contentShape(Rectangle())
         .onTapGesture {
             guard hrSamples.count >= 2 else { return }
+            selectedMovement = nil
             selectedSet = isSelected ? nil : result.setIndex
         }
     }

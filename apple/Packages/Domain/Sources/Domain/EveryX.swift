@@ -57,6 +57,20 @@ public struct EveryXSummary: Sendable, Equatable {
 
     private var times: [TimeInterval] { results.compactMap(\.completionTime) }
 
+    /// Plages de temps (depuis le départ) où le mouvement a été fait : chaque set démarre à `setIndex × intervalle`,
+    /// les étapes s'enchaînent dans l'ordre.
+    public func ranges(forMovement movement: String) -> [ClosedRange<TimeInterval>] {
+        var out: [ClosedRange<TimeInterval>] = []
+        for result in results {
+            var t = Double(result.setIndex) * result.interval
+            for split in result.splits {
+                if split.movement == movement { out.append(t...(t + split.duration)) }
+                t += split.duration
+            }
+        }
+        return out
+    }
+
     public var completedCount: Int { times.count }
     public var averageTime: TimeInterval? { times.isEmpty ? nil : times.reduce(0, +) / Double(times.count) }
     public var bestTime: TimeInterval? { times.min() }
