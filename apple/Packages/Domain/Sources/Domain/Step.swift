@@ -18,6 +18,10 @@ public struct Step: Sendable, Codable, Equatable, Identifiable {
     public var targetPace: Double?
     public var targetHR: Int?
     public var notes: String?
+    /// Intensité en pourcentage d'une référence (VMA, allure 15 km…) ; l'allure cible se calcule avec le profil.
+    public var intensity: Intensity?
+    /// Pour un repos : durée calculée d'après le temps de travail précédent, ou repos libre.
+    public var restRule: RestRule?
 
     public init(
         id: UUID = UUID(),
@@ -29,7 +33,9 @@ public struct Step: Sendable, Codable, Equatable, Identifiable {
         height: Double? = nil,
         targetPace: Double? = nil,
         targetHR: Int? = nil,
-        notes: String? = nil
+        notes: String? = nil,
+        intensity: Intensity? = nil,
+        restRule: RestRule? = nil
     ) {
         self.id = id
         self.type = type
@@ -41,5 +47,7 @@ public struct Step: Sendable, Codable, Equatable, Identifiable {
         self.targetPace = targetPace
         self.targetHR = targetHR
         self.notes = notes
+        self.intensity = intensity
+        self.restRule = restRule
     }
 }

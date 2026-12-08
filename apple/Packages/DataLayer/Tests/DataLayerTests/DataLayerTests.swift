@@ -213,6 +213,32 @@ import TestSupport
         try workout.validate()
     }
 
+    @Test func mapsIntensityAndProportionalRest() throws {
+        let dto = WorkoutImportDTO(format: "intervals", steps: [], parts: [.init(format: "intervals", rounds: 10, steps: [
+            .init(type: "distance", movement: "Run", value: 400, unit: "m", intensityReference: "speed15k", intensityPercent: 95),
+            .init(type: "time", movement: "Repos", value: 0, unit: "s", restFactor: 1),
+        ])])
+        let workout = try map(dto)
+        #expect(workout.rounds == 10)
+        #expect(workout.steps[0].intensity == Intensity(reference: .speed15k, percent: 95))
+        #expect(workout.steps[1].restRule == .proportional(factor: 1))
+    }
+
+    @Test func ignoresAnUnknownIntensityReference() throws {
+        let dto = WorkoutImportDTO(format: "intervals", steps: [
+            .init(type: "distance", movement: "Run", value: 400, unit: "m", intensityReference: "ftp", intensityPercent: 95),
+        ])
+        #expect(try map(dto).steps[0].intensity == nil)
+    }
+
+    @Test func decodesTheSnakeCaseIntensityFieldsFromTheAI() throws {
+        let json = #"{"name":"VMA","parts":[{"format":"intervals","rounds":5,"steps":[{"type":"time","movement":"Run","value":300,"unit":"s","intensity_reference":"vma","intensity_percent":90},{"type":"time","movement":"Repos","value":0,"rest_factor":1}]}]}"#
+        let dto = try JSONDecoder().decode(WorkoutImportDTO.self, from: Data(json.utf8))
+        let workout = try map(dto)
+        #expect(workout.steps[0].intensity == Intensity(reference: .vma, percent: 90))
+        #expect(workout.steps[1].restRule == .proportional(factor: 1))
+    }
+
     @Test func aFlatResponseStillMapsToASinglePartWorkout() throws {
         let dto = WorkoutImportDTO(name: "Cindy", format: "amrap", capTime: 1200, steps: [.init(type: "reps", movement: "Pull-ups", value: 5)])
         let workout = try map(dto)

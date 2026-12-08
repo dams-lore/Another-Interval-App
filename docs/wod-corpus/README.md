@@ -9,3 +9,5 @@ Chaque cas = une photo de tableau + le JSON que l'IA doit produire (`NN-nom.jpg`
 | N° | Cas | Particularité |
 |----|-----|---------------|
 | 01 | HYROX You go, I go | 2 × AMRAP 15' séparés par 3' de repos |
+| 02 | De Seuil 1 à Seuil 2 | 7 sets × 2 intensités (% allure 15 km), repos 1 min ; faute du tableau (set 5) — à venir (T-027) |
+| 03 | 5 × 5 min à 90 % VMA, repos 2 min | intensité en % de VMA calculée depuis le 5 km — à venir (T-027) |

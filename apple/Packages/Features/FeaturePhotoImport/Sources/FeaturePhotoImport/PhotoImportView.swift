@@ -158,6 +158,12 @@ public struct PhotoImportView: View {
                 ForEach(Array(workout.recapSections.enumerated()), id: \.offset) { _, section in
                     RecapCard(header: section.header, lines: section.lines, footnote: section.footnote)
                 }
+                ForEach(workout.consistencyWarnings, id: \.self) { warning in
+                    Label(warning, systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(DS.Colors.accentOrange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             Button { onStart(workout) } label: {
                 Text("Lancer la séance")
