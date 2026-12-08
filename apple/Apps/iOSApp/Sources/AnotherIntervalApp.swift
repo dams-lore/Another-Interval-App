@@ -90,7 +90,7 @@ struct RunRequest: Identifiable {
 
 /// Écran principal : Home et Activities (séances enregistrées + sessions faites).
 struct RootView: View {
-    private enum AppTab: Hashable { case home, activities }
+    private enum AppTab: Hashable { case home, activities, profile }
 
     @State private var store: LibraryStore
     @State private var profile: ProfileStore
@@ -141,6 +141,10 @@ struct RootView: View {
             )
                 .tabItem { Label("Activities", systemImage: "figure.run") }
                 .tag(AppTab.activities)
+
+            ProfileView(profile: profile, sessions: store.sessions)
+                .tabItem { Label("Profile", systemImage: "person.fill") }
+                .tag(AppTab.profile)
         }
         .tint(DS.Colors.accentPurple)
         .preferredColorScheme(.light)
@@ -172,6 +176,7 @@ struct RootView: View {
                 heartRate: heartRate,
                 erg: erg,
                 wearable: wearable,
+                runner: profile.runner,
                 onSessionFinished: { record in
                     Task { await store.record(record) }
                     analytics.track(.workoutFinished(
@@ -278,11 +283,12 @@ struct RunHost: View {
         heartRate: any HeartRateSource,
         erg: any ErgSource,
         wearable: any WearableLink,
+        runner: RunnerProfile = RunnerProfile(),
         onSessionFinished: @escaping @MainActor (SessionRecord) -> Void,
         onSave: @escaping @MainActor (Workout) -> Void,
         onClose: @escaping () -> Void
     ) {
-        _runModel = State(initialValue: MultiPartRunViewModel(workout: workout, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished))
+        _runModel = State(initialValue: MultiPartRunViewModel(workout: workout, profile: runner, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished))
         _everyModel = State(initialValue: EveryXViewModel(workout: workout, guidance: SystemGuidanceOutput(), onFinished: onSessionFinished, onSave: onSave, heartRate: heartRate, erg: erg, wearable: wearable))
         isEveryX = workout.format == .emom && !workout.steps.isEmpty && !workout.isMultiPart
         self.onClose = onClose
