@@ -28,7 +28,9 @@ public enum RunFormat {
 /// Texte du résultat d'une séance Every X (copie / partage), utilisable aussi depuis l'historique.
 public enum ResultText {
     public static func share(workout: Workout, summary: EveryXSummary) -> String {
-        var lines = ["\(workout.name) — \(summary.completedCount)/\(summary.totalSets) sets"]
+        var lines = [workout.isOpenEnded
+            ? "\(workout.name) — \(summary.scoreText)"
+            : "\(workout.name) — \(summary.completedCount)/\(summary.totalSets) sets"]
         if let average = summary.averageTime { lines.append("Moyenne \(RunFormat.short(average))") }
         if summary.totalWorkTime > 0 { lines.append("Temps de travail \(RunFormat.short(summary.totalWorkTime))") }
         for total in summary.movementTotals(for: workout) {

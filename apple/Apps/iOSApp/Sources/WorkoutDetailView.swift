@@ -15,6 +15,8 @@ struct WorkoutDetailView: View {
     @State private var name: String
     @State private var confirmDelete = false
     @State private var openedSession: SessionRecord?
+    /// Niveau choisi (RX, Inter +…) quand la séance en propose plusieurs.
+    @State private var variantIndex: Int
 
     init(
         workout: Workout,
@@ -33,7 +35,11 @@ struct WorkoutDetailView: View {
         self.onRedo = onRedo
         self.onClose = onClose
         _name = State(initialValue: workout.name)
+        _variantIndex = State(initialValue: workout.selectedVariant)
     }
+
+    /// La séance avec le niveau choisi appliqué.
+    private var shown: Workout { workout.hasVariants ? workout.selectingVariant(at: variantIndex) : workout }
 
     var body: some View {
         ZStack {
@@ -53,12 +59,13 @@ struct WorkoutDetailView: View {
                         }
                     }
                     VStack(alignment: .leading, spacing: 6) {
-                        FormatChip(workout.formatLabel, tint: formatTint(workout.format))
+                        FormatChip(shown.formatLabel, tint: formatTint(shown.format))
                         TitleField(text: $name, onCommit: commitName)
                         Text("Touche le titre pour le modifier")
                             .font(.ds(12)).foregroundStyle(DS.Glass.muted)
                     }
-                    ForEach(Array(workout.recapSections.enumerated()), id: \.offset) { _, section in
+                    if workout.hasVariants { variantPicker }
+                    ForEach(Array(shown.recapSections.enumerated()), id: \.offset) { _, section in
                         RecapCard(header: section.header, lines: section.lines, footnote: section.footnote)
                     }
                     sessionsSection
@@ -102,6 +109,29 @@ struct WorkoutDetailView: View {
         .onDisappear(perform: commitName)
     }
 
+    /// Choix du niveau (RX, Inter +, Inter…) : la fiche et le lancement suivent le niveau choisi.
+    private var variantPicker: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Eyebrow("Niveau")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Array(workout.variants.enumerated()), id: \.offset) { index, variant in
+                        Button { variantIndex = index } label: {
+                            Text(variant.label)
+                                .font(.ds(14, .bold))
+                                .foregroundStyle(index == variantIndex ? Color.white : DS.Glass.ink)
+                                .padding(.horizontal, 16).frame(height: 40)
+                                .background {
+                                    if index == variantIndex { Color.clear.glassCTA(radius: 20) } else { Color.clear.glassCard(radius: 20, blur: false) }
+                                }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
     @ViewBuilder
     private var sessionsSection: some View {
         if !sessions.isEmpty {
@@ -136,7 +166,7 @@ struct WorkoutDetailView: View {
 
     /// La séance avec le titre actuellement saisi (un titre vide garde l'ancien).
     private var current: Workout {
-        var updated = workout
+        var updated = shown
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty { updated.name = trimmed }
         return updated

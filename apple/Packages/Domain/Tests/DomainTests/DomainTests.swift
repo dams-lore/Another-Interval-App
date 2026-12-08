@@ -46,11 +46,67 @@ import Domain
         #expect((try? good.validate()) != nil)
     }
 
-    @Test func emomRequiresRounds() {
-        let bad = Workout(name: "E", format: .emom, steps: [step()])
+    @Test func emomRejectsNonPositiveRoundsButAcceptsOpenEnded() {
+        let bad = Workout(name: "E", format: .emom, steps: [step()], rounds: 0)
         #expect(throws: DomainError.self) { try bad.validate() }
+        let open = Workout(name: "E", format: .emom, steps: [step()], intervalSeconds: 300)   // « as long as possible »
+        #expect((try? open.validate()) != nil)
+        #expect(open.isOpenEnded)
+        #expect(open.setCount == Workout.openEndedSetCap)
+        #expect(open.recapHeader == "EVERY 5:00 · JUSQU'À L'ÉCHEC")
+        #expect(open.everyXExplanation.contains("premier set non fini"))
         let good = Workout(name: "E", format: .emom, steps: [step()], rounds: 10)
         #expect((try? good.validate()) != nil)
+    }
+
+    @Test func selectingAVariantAppliesItsValues() {
+        let rx = WorkoutVariant(label: "RX", format: .intervals, steps: [step(.reps, value: 10)], rounds: 4)
+        let inter = WorkoutVariant(label: "Inter", format: .amrap, steps: [step(.reps, value: 5)], capTime: 600)
+        let workout = Workout(name: "C2B", format: rx.format, steps: rx.steps, rounds: 4, variants: [rx, inter], variantIndex: 0)
+        #expect(workout.hasVariants)
+        let picked = workout.selectingVariant(at: 1)
+        #expect(picked.format == .amrap)
+        #expect(picked.steps[0].value == 5)
+        #expect(picked.capTime == 600)
+        #expect(picked.variantIndex == 1)
+        #expect(picked.variants.count == 2)
+        #expect(picked.selectingVariant(at: 0).rounds == 4)       // retour au premier niveau sans perte
+        #expect(workout.selectingVariant(at: 9) == workout)       // index inconnu : inchangé
+        #expect(Workout(name: "x", format: .forTime, steps: [step()]).hasVariants == false)
+    }
+
+    @Test func workoutWithoutVariantsKeysStillDecodes() throws {
+        let workout = Workout(name: "x", format: .forTime, steps: [step()])
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(workout)) as! [String: Any]
+        json.removeValue(forKey: "variants"); json.removeValue(forKey: "variantIndex")
+        let decoded = try JSONDecoder().decode(Workout.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(decoded.variants.isEmpty && decoded.variantIndex == nil)
+    }
+
+    @Test func stepProgressionAndAlternateStart() {
+        let row = Step(type: .reps, movement: "Row", value: 42, unit: "cal", startOffset: 0, progression: 2, alternateValue: 30)
+        #expect(row.amount(forSet: 0) == 42)
+        #expect(row.amount(forSet: 3) == 48)
+        #expect(row.amount(forSet: 0, useAlternate: true) == 30)
+        #expect(row.amount(forSet: 2, useAlternate: true) == 34)
+        #expect(row.resolved(forSet: 1).value == 44)
+        let plain = Step(type: .reps, movement: "Burpees", value: 10)
+        #expect(!plain.isProgressive)
+        #expect(plain.amount(forSet: 5) == 10)
+    }
+
+    @Test func oldStepsWithoutNewFieldsStillDecode() throws {
+        let json = #"{"id":"\#(UUID().uuidString)","type":"reps","movement":"Row","value":20,"unit":"cal"}"#
+        let step = try JSONDecoder().decode(Step.self, from: Data(json.utf8))
+        #expect(step.startOffset == nil && step.progression == nil && step.alternateValue == nil)
+    }
+
+    @Test func scoreTextCountsSetsAndPartial() {
+        let done = SetResult(setIndex: 0, completionTime: 250, interval: 300)
+        let done2 = SetResult(setIndex: 1, completionTime: 280, interval: 300)
+        let failed = SetResult(setIndex: 2, completionTime: nil, interval: 300, partial: PartialScore(movement: "Row", done: 40, target: 46, unit: "cal"))
+        #expect(EveryXSummary(results: [done, done2], totalSets: 2).scoreText == "2 sets")
+        #expect(EveryXSummary(results: [done, done2, failed], totalSets: 3).scoreText == "2 sets + 40 cal Row")
     }
 
     @Test func intervalsAcceptUntimedBlocks() {
@@ -193,7 +249,9 @@ import Domain
     @Test func defaultIntervalIsSixtySeconds() {
         #expect(Workout(name: "E", format: .emom).effectiveInterval == 60)
         #expect(Workout(name: "E", format: .emom, intervalSeconds: -5).effectiveInterval == 60)
-        #expect(Workout(name: "E", format: .emom).setCount == 1)
+        // Sans nombre de sets, un Every X est « jusqu'à l'échec » (plafond de sécurité) ; les autres formats comptent 1 tour.
+        #expect(Workout(name: "E", format: .emom).setCount == Workout.openEndedSetCap)
+        #expect(Workout(name: "I", format: .intervals).setCount == 1)
     }
 
     @Test func formatLabelsAreShort() {

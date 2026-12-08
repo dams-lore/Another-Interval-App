@@ -373,6 +373,149 @@ import TestSupport
         model.refresh()
         #expect(watch.sent.count == count)
     }
+    // MARK: - Every X progressif, sans limite (« Dark Zone »)
+
+    private func progressive() -> Workout {
+        Workout(
+            name: "DARK ZONE RETEST", format: .emom,
+            steps: [
+                Step(type: .reps, movement: "Row", value: 42, unit: "cal", startOffset: 0, progression: 2, alternateValue: 30),
+                Step(type: .reps, movement: "Burpees", value: 20, startOffset: 180, progression: 2),
+            ],
+            intervalSeconds: 300
+        )
+    }
+
+    private func makeProgressive(_ clock: TestClock) -> EveryXViewModel {
+        let model = EveryXViewModel(workout: progressive(), clock: clock)
+        model.countdown = 0
+        return model
+    }
+
+    @Test func burpeesWaitForTheirWindowEvenIfRowIsDoneEarly() {
+        let clock = TestClock()
+        let model = makeProgressive(clock)
+        model.start()
+        tap(model, clock, after: 120)                 // row fini à 2:00
+        #expect(model.isWaitingForStep)
+        #expect(model.isResting)
+        #expect(model.restTimerText == "1:00")
+        model.tap()                                    // ignoré : les burpees ne sont pas ouverts
+        #expect(model.currentStepIndex == 1)
+        clock.advance(by: 60); model.refresh()
+        #expect(!model.isWaitingForStep)
+        tap(model, clock, after: 70)                   // burpees finis à 4:10
+        #expect(model.results.isEmpty)
+        #expect(model.isResting)
+        model.refresh()
+        let burpees = model.summary.results.first?.splits ?? []
+        #expect(burpees.isEmpty)                       // set en cours, pas encore enregistré
+    }
+
+    @Test func burpeeSplitStartsAtTheWindowNotAtTheRowTap() {
+        let clock = TestClock()
+        let model = makeProgressive(clock)
+        model.start()
+        tap(model, clock, after: 120)
+        clock.advance(by: 120); model.refresh()        // 4:00
+        model.tap()                                    // burpees finis à 4:00 → 60 s de travail
+        clock.advance(by: 61); model.refresh()         // set suivant
+        let splits = model.results.first?.splits ?? []
+        #expect(splits.count == 2)
+        #expect(splits.last?.duration == 60)
+    }
+
+    @Test func undoDuringWindowWaitReopensTheRow() {
+        let clock = TestClock()
+        let model = makeProgressive(clock)
+        model.start()
+        tap(model, clock, after: 100)
+        #expect(model.isWaitingForStep)
+        model.undoSetCompletion()
+        #expect(model.currentStepIndex == 0)
+        #expect(!model.isWaitingForStep)
+        #expect(!model.isResting)
+    }
+
+    @Test func eachCompletedSetAddsTheProgression() {
+        let clock = TestClock()
+        let model = makeProgressive(clock)
+        model.start()
+        #expect(model.steps.map(\.value) == [42, 20])
+        tap(model, clock, after: 120)
+        clock.advance(by: 100); model.refresh(); model.tap()
+        clock.advance(by: 101); model.refresh()        // set 2
+        #expect(model.setNumber == 2)
+        #expect(model.steps.map(\.value) == [44, 22])
+        #expect(model.setProgressText == "SET 2")
+    }
+
+    @Test func alternateStartLowersTheFirstValue() {
+        let model = makeProgressive(TestClock())
+        #expect(model.hasAlternateStart)
+        #expect(model.startChoiceLabels?.standard == "42 cal")
+        #expect(model.startChoiceLabels?.alternate == "30 cal")
+        model.useAlternateStart = true
+        #expect(model.stepLines[0] == "30 cal Row")
+        #expect(model.steps.map(\.value) == [30, 20])
+    }
+
+    /// Set 1 réussi, set 2 : row fait mais burpees pas finis à la fin de l'intervalle.
+    private func failSecondSet(_ clock: TestClock, _ model: EveryXViewModel) {
+        model.start()
+        tap(model, clock, after: 120)
+        clock.advance(by: 100); model.refresh(); model.tap()          // set 1 fini à 3:40... (220 s)
+        clock.advance(by: 81); model.refresh()                         // set 2 démarre (301 s)
+        tap(model, clock, after: 120)                                  // row set 2
+        clock.advance(by: 200); model.refresh()                        // l'intervalle se termine sans burpees
+    }
+
+    @Test func unfinishedSetAsksForTheExactScoreAndStops() {
+        let clock = TestClock()
+        let model = makeProgressive(clock)
+        failSecondSet(clock, model)
+        let failure = model.pendingFailure
+        #expect(failure?.movement == "Burpees")
+        #expect(failure?.target == 22)
+        #expect(failure?.setIndex == 1)
+        #expect(model.isPaused)
+        model.resolveFailure(done: 12)
+        #expect(model.isFinished)
+        #expect(model.pendingFailure == nil)
+        #expect(model.summary.completedCount == 1)
+        #expect(model.summary.scoreText == "1 set + 12 Burpees")
+    }
+
+    @Test func failureWithZeroKeepsOnlyTheCompletedSets() {
+        let clock = TestClock()
+        let model = makeProgressive(clock)
+        failSecondSet(clock, model)
+        model.resolveFailure(done: 0)
+        #expect(model.summary.scoreText == "1 set")
+        #expect(model.results.count == 2)
+    }
+
+    @Test func claimingTheSetWasFinishedContinuesTheSession() {
+        let clock = TestClock()
+        let model = makeProgressive(clock)
+        failSecondSet(clock, model)
+        model.acknowledgeFinished()
+        #expect(model.pendingFailure == nil)
+        #expect(!model.isFinished)
+        #expect(model.results.count == 2)
+        #expect(model.results.allSatisfy { $0.isCompleted })
+        #expect(model.setNumber == 3)
+        #expect(model.steps.map(\.value) == [46, 24])
+    }
+
+    @Test func fixedEveryXNeverAsksForAScore() {
+        let clock = TestClock()
+        let model = makeModel(clock)
+        model.start()
+        clock.advance(by: 301); model.refresh()        // set 1 pas fini : le set 2 part quand même
+        #expect(model.pendingFailure == nil)
+        #expect(model.setNumber == 2)
+    }
 }
 
 /// Reçoit les séances terminées pendant les tests.
@@ -631,4 +774,5 @@ import TestSupport
 /// Reçoit les séances enregistrées pendant les tests.
 @MainActor final class SavedCollector {
     var items: [Workout] = []
+
 }

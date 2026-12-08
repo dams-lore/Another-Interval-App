@@ -16,6 +16,14 @@ public final class PhotoImportViewModel {
     }
 
     public private(set) var status: Status = .idle
+    /// Vrai une fois le niveau choisi (ou tout de suite si la séance n'a qu'un niveau).
+    public private(set) var levelChosen = false
+
+    /// La séance lue propose plusieurs niveaux (RX, Inter +…) et l'utilisateur n'a pas encore choisi.
+    public var needsLevelChoice: Bool {
+        if case .review(let workout) = status { return workout.hasVariants && !levelChosen }
+        return false
+    }
     private let service: any WorkoutImportService
     private let consent: any ConsentService
 
@@ -46,9 +54,11 @@ public final class PhotoImportViewModel {
 
     public func importPhoto(data: Data, mimeType: String = "image/jpeg") async {
         status = .analysing
+        levelChosen = false
         do {
             let workout = try await service.importWorkout(imageData: data, mimeType: mimeType)
             status = .review(workout)
+            levelChosen = !workout.hasVariants
         } catch DomainError.consentRequired {
             status = .needsConsent
         } catch {
@@ -63,9 +73,19 @@ public final class PhotoImportViewModel {
         status = .review(workout)
     }
 
+    /// Applique le niveau choisi (RX, Inter +…) : la séance s'ouvre ensuite sur ce niveau.
+    public func selectLevel(_ index: Int) {
+        guard case .review(let workout) = status, workout.hasVariants else { return }
+        status = .review(workout.selectingVariant(at: index))
+        levelChosen = true
+    }
+
     public func fail(_ message: String) { status = .failed(message) }
 
-    public func reset() { status = .idle }
+    public func reset() {
+        status = .idle
+        levelChosen = false
+    }
 
     static func message(for error: Error) -> String {
         guard let error = error as? DomainError else { return "Une erreur est survenue. Réessaie." }

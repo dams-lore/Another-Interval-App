@@ -54,12 +54,33 @@ Exemple 4 — « 5 x 5 min à 90 % de VMA, repos 2 min ».
 Exemple 2 — « Every 5:00 x 6 sets : 20 cal Row + 15 Burpees » (une seule partie).
 {"name":"Every 5:00","parts":[{"title":null,"format":"emom","cap_time":null,"rounds":6,"interval_seconds":300,"steps":[
   {"type":"reps","movement":"Row","value":20,"unit":"cal","weight":null,"notes":null},
-  {"type":"reps","movement":"Burpees","value":15,"unit":null,"weight":null,"notes":null}]}]}`;
+  {"type":"reps","movement":"Burpees","value":15,"unit":null,"weight":null,"notes":null}]}]}
+
+Exemple 6 — « RX : 4 sets de 30 Double under + 10 Unbroken Chest to bar, repos 1:30 entre les sets ; INTER + : 30 DU + 7 C2B ; INTER : 30 Single under + 5 Unbroken Butterfly C2B » (trois niveaux).
+{"name":"Chest to bar Vaccin","variants":[
+ {"label":"RX","parts":[{"title":null,"format":"intervals","cap_time":null,"rounds":4,"interval_seconds":null,"steps":[
+  {"type":"reps","movement":"Double under","value":30,"unit":null,"weight":null,"notes":null},
+  {"type":"reps","movement":"Unbroken Chest to bar pull-up","value":10,"unit":null,"weight":null,"notes":null},
+  {"type":"time","movement":"Repos","value":90,"unit":"s","weight":null,"notes":null}]}]},
+ {"label":"Inter +","parts":[{"title":null,"format":"intervals","cap_time":null,"rounds":4,"interval_seconds":null,"steps":[
+  {"type":"reps","movement":"Double under","value":30,"unit":null,"weight":null,"notes":null},
+  {"type":"reps","movement":"Unbroken Chest to bar pull-up","value":7,"unit":null,"weight":null,"notes":null},
+  {"type":"time","movement":"Repos","value":90,"unit":"s","weight":null,"notes":null}]}]},
+ {"label":"Inter","parts":[{"title":null,"format":"intervals","cap_time":null,"rounds":4,"interval_seconds":null,"steps":[
+  {"type":"reps","movement":"Single under","value":30,"unit":null,"weight":null,"notes":null},
+  {"type":"reps","movement":"Unbroken Butterfly Chest to bar pull-up","value":5,"unit":null,"weight":null,"notes":null},
+  {"type":"time","movement":"Repos","value":90,"unit":"s","weight":null,"notes":null}]}]}]}
+
+Exemple 5 — « EMOM as long as possible : min 1-2-3 : 42/30 cal Row ; min 4-5 : 20 Burpees ; ajoute 2 cal et 2 burpees à chaque set réussi » (Every 5:00 sans limite de sets, progressif).
+{"name":"Dark Zone Burpees And Row","parts":[{"title":null,"format":"emom","cap_time":null,"rounds":null,"interval_seconds":300,"steps":[
+  {"type":"reps","movement":"Row","value":42,"unit":"cal","weight":null,"notes":"H/F : 42/30 cal","start_seconds":0,"progression":2,"alt_value":30},
+  {"type":"reps","movement":"Burpees","value":20,"unit":null,"weight":null,"notes":null,"start_seconds":180,"progression":2,"alt_value":null}]}]}`;
 
 function prompt(today: string): string {
   return `Analyse cette image d'un workout fitness et extrais les informations. Réponds UNIQUEMENT avec un objet JSON valide, sans texte ni backticks, avec cette structure exacte:
 {
   "name": "nom du workout (si visible dans l'image, sinon 'WOD ${today}')",
+  "variants": null | [ { "label": "RX" | "Inter +" | "Inter" | ..., "parts": [ <mêmes parties que ci-dessous> ] } ],
   "parts": [
     {
       "title": "titre court de la partie (ex: \"AMRAP 15'\", \"Repos\") ou null",
@@ -77,12 +98,16 @@ function prompt(today: string): string {
           "notes": "infos supplémentaires si utile, sinon null",
           "intensity_reference": "vma" | "speed5k" | "speed10k" | "speed15k" | null,
           "intensity_percent": <pourcentage de la vitesse de référence (ex: 95), sinon null>,
-          "rest_factor": <repos = temps de travail du bloc précédent × ce facteur (1 = même temps), sinon null>
+          "rest_factor": <repos = temps de travail du bloc précédent × ce facteur (1 = même temps), sinon null>,
+          "start_seconds": <emom seulement : seconde de l'intervalle où ce bloc démarre (« minutes 4-5 » d'un Every 5:00 => 180), sinon null>,
+          "progression": <emom seulement : valeur ajoutée à ce bloc à chaque set réussi (« +2 cal / +2 burpees » => 2), sinon null>,
+          "alt_value": <emom seulement : valeur de départ alternative quand le tableau donne H/F ou RX/Scaled (ex: 42/30 => value 42, alt_value 30), sinon null>
         }
       ]
     }
   ]
 }
+Niveaux (variantes) : si le tableau propose plusieurs niveaux de la MÊME séance (« RX », « INTER + », « INTER », « Scaled »…, chacun avec ses propres valeurs), remplis "variants" avec UNE entrée par niveau, dans l'ordre écrit, "label" = nom du niveau tel qu'écrit (sans emojis), et "parts" = les parties de CE niveau (valeurs et mouvements propres à ce niveau : « 7 Unbroken C2B » pour Inter +, « 5 Unbroken Butterfly C2B » pour Inter…). Dans ce cas "parts" à la racine vaut null. S'il n'y a qu'un seul niveau, "variants" vaut null et tu remplis "parts" comme d'habitude.
 Règles de découpage en parties (le plus important):
 - Une séance = une liste de PARTIES exécutées dans l'ordre. Une séance simple n'a qu'UNE partie.
 - Dès que le tableau contient plusieurs blocs distincts (deux AMRAP, un AMRAP puis un For Time, « Partie A / Partie B », deux colonnes de séances), crée une partie par bloc, dans l'ordre de lecture (gauche puis droite, haut puis bas). Ne les fusionne JAMAIS dans une seule liste.
@@ -91,7 +116,7 @@ Règles de découpage en parties (le plus important):
 Règles par format:
 - "for_time" : séquence à finir le plus vite possible
 - "amrap" : time cap avec objectif max de rounds / passages (« max de passages aux exercices et reps indiqués »)
-- "emom" pour « Every X:XX x N », « EMOM », « E2MOM », « every X minutes » : rounds = N, interval_seconds = durée de X en secondes (ex: « Every 5:00 x 6 sets » => rounds 6, interval_seconds 300). Les steps sont TOUT ce qu'il faut faire pendant UN intervalle, dans l'ordre
+- "emom" pour « Every X:XX x N », « EMOM », « E2MOM », « every X minutes » : rounds = N, interval_seconds = durée de X en secondes (ex: « Every 5:00 x 6 sets » => rounds 6, interval_seconds 300). Les steps sont TOUT ce qu'il faut faire pendant UN intervalle, dans l'ordre. Si le nombre de sets n'est PAS écrit (« as long as possible », « jusqu'à l'échec », « max de sets », « add X every set ») : rounds = null (la séance s'arrête au premier set raté) ; sinon rounds est TOUJOURS un nombre. Quand des minutes précises sont données (« min 1-2-3 » puis « min 4-5 » dans un Every 5:00), chaque step reçoit start_seconds (0 puis 180) ; la durée de chaque bloc n'est PAS fixée : le bloc suivant démarre à son heure même si le précédent est fini plus tôt
 - "intervals" : répétitions de work/rest/rounds
 Règles des steps:
 - Pour les reps: type="reps", pas d'unit
@@ -99,7 +124,7 @@ Règles des steps:
 - Pour les distances: type="distance", unit="km" ou "m" ou "mi"
 - Pour les temps: type="time", unit="s" ou "min"
 - Si deux valeurs hommes/femmes sont données (ex: 20/16 ou 8/10), prends la première pour value et indique « H/F : 20/16 » dans notes
-- Si plusieurs niveaux sont proposés (RX, Scaled...), prends uniquement le niveau RX (ou le premier)
+- Si plusieurs niveaux sont proposés (RX, Inter +, Scaled...) : remplis "variants" (un par niveau) ; seules les simples variantes H/F d'une même valeur (20/16) restent dans notes
 - Une annotation écrite d'une autre couleur sous ou à côté d'un nombre (ex. « 150 » avec « 120-110 » en rouge dessous) est une variante de niveau : le nombre principal est le niveau RX (valable pour tous), l'annotation est le niveau inférieur, souvent donné en hommes-femmes. Garde le nombre principal dans value et recopie la variante dans notes (« Inter : 120 H / 110 F »). Ne l'ignore jamais.
 - Intensité en pourcentage (« 95 % vitesse 15 km », « 90 % de VMA », « @105 % allure 10 km ») : intensity_reference parmi "vma", "speed5k", "speed10k", "speed15k" et intensity_percent = le pourcentage. Ne calcule JAMAIS toi-même l'allure ou la vitesse : l'app la calcule avec les records du coureur.
 - Repos « du même temps que la course » / « repos = temps de l'effort » : step type "time", movement "Repos", value 0, rest_factor 1 (0.5 pour la moitié, 2 pour le double). Un repos à durée écrite (« repos 1 min ») reste type "time" avec sa durée en secondes.
@@ -132,6 +157,25 @@ function validatePart(part: any): string | null {
 // deno-lint-ignore no-explicit-any
 function validate(dto: any): string | null {
   if (!dto || typeof dto !== "object") return "réponse vide";
+  if (Array.isArray(dto.variants) && dto.variants.length > 1) {
+    for (const variant of dto.variants) {
+      if (typeof variant?.label !== "string" || !Array.isArray(variant.parts) || variant.parts.length === 0) return "niveau invalide";
+      for (const part of variant.parts) {
+        const problem = validatePart(part);
+        if (problem) return problem;
+      }
+    }
+    // Remplit les champs « à plat » avec le premier niveau : un client sans variantes reste fonctionnel.
+    dto.parts = dto.variants[0].parts;
+    const first = dto.parts[0];
+    dto.format = first.format;
+    dto.cap_time = first.cap_time ?? null;
+    dto.rounds = first.rounds ?? null;
+    dto.interval_seconds = first.interval_seconds ?? null;
+    dto.steps = first.steps;
+    return null;
+  }
+  dto.variants = null;
   if (Array.isArray(dto.parts) && dto.parts.length > 0) {
     for (const part of dto.parts) {
       const problem = validatePart(part);
@@ -209,7 +253,7 @@ Deno.serve(async (req: Request) => {
       headers: { "Content-Type": "application/json", "x-api-key": anthropicKey, "anthropic-version": "2023-06-01" },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 4000, // une séance en plusieurs parties produit un JSON plus long
+        max_tokens: 8000, // plusieurs niveaux / parties produisent un JSON plus long
         messages: [{
           role: "user",
           content: [

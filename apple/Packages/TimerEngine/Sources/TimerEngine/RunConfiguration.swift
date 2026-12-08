@@ -56,7 +56,7 @@ public struct RunConfiguration: Sendable, Equatable {
             self.init(format: .amrap, countdown: countdown, capTime: workout.capTime)
         case .emom:
             let interval = (workout.intervalSeconds ?? 60) > 0 ? (workout.intervalSeconds ?? 60) : 60
-            self.init(format: .emom, countdown: countdown, cycle: [interval], rounds: workout.rounds ?? 1)
+            self.init(format: .emom, countdown: countdown, cycle: [interval], rounds: workout.setCount)
         case .intervals:
             // Chaque bloc de la séance devient un bloc du cycle : chronométré s'il a une durée, manuel sinon.
             let cycle: [TimeInterval?] = workout.steps.map { Self.blockDuration(for: $0, profile: profile) }

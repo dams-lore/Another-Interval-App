@@ -27,6 +27,7 @@ public enum StepFormat {
         case (_, nil): break
         }
         var text = "\(amount) \(step.movement)"
+        if let offset = step.startOffset, offset > 0 { text += " · dès \(TimeFormat.short(offset))" }
         if let intensity = step.intensity { text += " à \(intensity.text)" }
         if let weight = step.weight { text += " (\(number(weight)) kg)" }
         if includeNotes, let notes = step.notes, !notes.isEmpty { text += " — \(notes)" }
@@ -46,7 +47,10 @@ public extension Workout {
         return value > 0 ? value : 60
     }
 
-    var setCount: Int { max(1, rounds ?? 1) }
+    var setCount: Int {
+        if isOpenEnded { return Workout.openEndedSetCap }
+        return max(1, rounds ?? 1)
+    }
 
     /// Nom court du format (« For Time », « AMRAP », « Intervals », « Every X »).
     var formatLabel: String {
@@ -62,6 +66,7 @@ public extension Workout {
     var recapHeader: String {
         switch format {
         case .emom:
+            if isOpenEnded { return "EVERY \(TimeFormat.short(effectiveInterval)) · JUSQU'À L'ÉCHEC" }
             return "EVERY \(TimeFormat.short(effectiveInterval)) × \(setCount) SETS"
         case .amrap:
             return "AMRAP \(Int((capTime ?? 0) / 60)) MIN"
@@ -75,6 +80,11 @@ public extension Workout {
     /// Explication du principe « Every X » (durée totale, repos, set non fini).
     var everyXExplanation: String {
         let interval = TimeFormat.short(effectiveInterval)
+        if isOpenEnded {
+            var text = "Un set part toutes les \(interval), tant que tu réussis. Le temps gagné est ton repos."
+            if steps.contains(where: { ($0.progression ?? 0) != 0 }) { text += " Chaque set réussi ajoute de la charge." }
+            return text + " Au premier set non fini, la séance s'arrête et ton score est calculé."
+        }
         let total = TimeFormat.short(effectiveInterval * Double(setCount))
         return "Un set part toutes les \(interval), \(total) au total. Le temps gagné est ton repos. "
             + "Si un set n'est pas fini à \(interval), le suivant part quand même et le set est noté non fini."

@@ -50,6 +50,38 @@ public struct WorkoutPart: Sendable, Codable, Equatable, Identifiable {
     }
 }
 
+/// Un niveau de la même séance (« RX », « Inter + », « Inter ») : mêmes mouvements, valeurs et parfois structure différentes.
+public struct WorkoutVariant: Sendable, Codable, Equatable, Identifiable {
+    public var id: UUID
+    public var label: String
+    public var format: WorkoutFormat
+    public var steps: [Step]
+    public var capTime: TimeInterval?
+    public var rounds: Int?
+    public var intervalSeconds: TimeInterval?
+    public var followingParts: [WorkoutPart]
+
+    public init(
+        id: UUID = UUID(),
+        label: String,
+        format: WorkoutFormat,
+        steps: [Step],
+        capTime: TimeInterval? = nil,
+        rounds: Int? = nil,
+        intervalSeconds: TimeInterval? = nil,
+        followingParts: [WorkoutPart] = []
+    ) {
+        self.id = id
+        self.label = label
+        self.format = format
+        self.steps = steps
+        self.capTime = capTime
+        self.rounds = rounds
+        self.intervalSeconds = intervalSeconds
+        self.followingParts = followingParts
+    }
+}
+
 /// Modèle de séance. `id` généré côté client (requis par la sync).
 public struct Workout: Sendable, Codable, Equatable, Identifiable {
     public var id: UUID
@@ -64,6 +96,10 @@ public struct Workout: Sendable, Codable, Equatable, Identifiable {
     /// Parties suivantes d'une séance composite. Le format, les blocs et le cap de la séance décrivent la
     /// **première** partie : une séance simple n'a donc aucune partie suivante (anciennes séances inchangées).
     public var followingParts: [WorkoutPart]
+    /// Niveaux proposés par la séance (RX, Inter +…). Vide pour une séance sans variante ; sinon les champs ci-dessus
+    /// reprennent le niveau choisi (`variantIndex`).
+    public var variants: [WorkoutVariant]
+    public var variantIndex: Int?
     public var source: WorkoutSource
     public var createdAt: Date
     public var updatedAt: Date
@@ -79,6 +115,8 @@ public struct Workout: Sendable, Codable, Equatable, Identifiable {
         rounds: Int? = nil,
         intervalSeconds: TimeInterval? = nil,
         followingParts: [WorkoutPart] = [],
+        variants: [WorkoutVariant] = [],
+        variantIndex: Int? = nil,
         source: WorkoutSource = .manual,
         createdAt: Date = Date(),
         updatedAt: Date = Date(),
@@ -93,6 +131,8 @@ public struct Workout: Sendable, Codable, Equatable, Identifiable {
         self.rounds = rounds
         self.intervalSeconds = intervalSeconds
         self.followingParts = followingParts
+        self.variants = variants
+        self.variantIndex = variantIndex
         self.source = source
         self.createdAt = createdAt
         self.updatedAt = updatedAt
@@ -110,6 +150,8 @@ public struct Workout: Sendable, Codable, Equatable, Identifiable {
         rounds = try c.decodeIfPresent(Int.self, forKey: .rounds)
         intervalSeconds = try c.decodeIfPresent(TimeInterval.self, forKey: .intervalSeconds)
         followingParts = try c.decodeIfPresent([WorkoutPart].self, forKey: .followingParts) ?? []
+        variants = try c.decodeIfPresent([WorkoutVariant].self, forKey: .variants) ?? []
+        variantIndex = try c.decodeIfPresent(Int.self, forKey: .variantIndex)
         source = try c.decode(WorkoutSource.self, forKey: .source)
         createdAt = try c.decode(Date.self, forKey: .createdAt)
         updatedAt = try c.decode(Date.self, forKey: .updatedAt)
@@ -123,6 +165,35 @@ public struct Workout: Sendable, Codable, Equatable, Identifiable {
     }
 
     public var isMultiPart: Bool { !followingParts.isEmpty }
+
+    public var hasVariants: Bool { variants.count > 1 }
+
+    /// Niveau actuellement appliqué (0 par défaut).
+    public var selectedVariant: Int { min(max(variantIndex ?? 0, 0), max(0, variants.count - 1)) }
+
+    /// La séance avec le niveau `index` appliqué (format, blocs, cap, sets, intervalle, parties suivantes).
+    public func selectingVariant(at index: Int) -> Workout {
+        guard variants.indices.contains(index) else { return self }
+        let variant = variants[index]
+        var copy = self
+        copy.format = variant.format
+        copy.steps = variant.steps
+        copy.capTime = variant.capTime
+        copy.rounds = variant.rounds
+        copy.intervalSeconds = variant.intervalSeconds
+        copy.followingParts = variant.followingParts
+        copy.variantIndex = index
+        return copy
+    }
+
+    /// Every X sans nombre de sets : on enchaîne jusqu'au premier set non fini.
+    public var isOpenEnded: Bool { format == .emom && rounds == nil }
+
+    /// Plafond de sécurité pour un Every X sans limite.
+    public static let openEndedSetCap = 30
+
+    /// Vrai si une étape a une fenêtre, une progression ou un départ alternatif.
+    public var isProgressive: Bool { steps.contains { $0.isProgressive || $0.startOffset != nil } }
 
     /// La séance réduite à une seule partie (pour la faire tourner par le moteur existant).
     public func singlePart(at index: Int) -> Workout {
@@ -159,8 +230,9 @@ public struct Workout: Sendable, Codable, Equatable, Identifiable {
                 throw DomainError.validation("Un AMRAP demande une durée (time cap) positive.")
             }
         case .emom:
-            guard let rounds, rounds > 0 else {
-                throw DomainError.validation("Un EMOM demande un nombre de minutes positif.")
+            // Sans nombre de sets (`rounds == nil`) : « le plus longtemps possible », arrêt au premier set raté.
+            if let rounds, rounds <= 0 {
+                throw DomainError.validation("Un EMOM demande un nombre de sets positif.")
             }
         case .intervals:
             // Blocs chronométrés (travail / repos) ou manuels (reps, distance) : tout est accepté.

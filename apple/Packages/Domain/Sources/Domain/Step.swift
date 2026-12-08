@@ -22,6 +22,12 @@ public struct Step: Sendable, Codable, Equatable, Identifiable {
     public var intensity: Intensity?
     /// Pour un repos : durée calculée d'après le temps de travail précédent, ou repos libre.
     public var restRule: RestRule?
+    /// Every X : l'étape ne démarre qu'à cette seconde de l'intervalle (« minutes 4-5 » → 180), même si la précédente est finie plus tôt.
+    public var startOffset: TimeInterval?
+    /// Every X : valeur ajoutée à chaque set terminé (« +2 cal, +2 burpees »).
+    public var progression: Double?
+    /// Every X : valeur de départ alternative (ex. 30 cal au lieu de 42), choisie avant le départ.
+    public var alternateValue: Double?
 
     public init(
         id: UUID = UUID(),
@@ -35,7 +41,10 @@ public struct Step: Sendable, Codable, Equatable, Identifiable {
         targetHR: Int? = nil,
         notes: String? = nil,
         intensity: Intensity? = nil,
-        restRule: RestRule? = nil
+        restRule: RestRule? = nil,
+        startOffset: TimeInterval? = nil,
+        progression: Double? = nil,
+        alternateValue: Double? = nil
     ) {
         self.id = id
         self.type = type
@@ -49,5 +58,24 @@ public struct Step: Sendable, Codable, Equatable, Identifiable {
         self.notes = notes
         self.intensity = intensity
         self.restRule = restRule
+        self.startOffset = startOffset
+        self.progression = progression
+        self.alternateValue = alternateValue
+    }
+
+    /// Vrai si la valeur change d'un set à l'autre ou si un départ alternatif existe.
+    public var isProgressive: Bool { (progression ?? 0) != 0 || alternateValue != nil }
+
+    /// Valeur pour le set `setIndex` (0 = premier) : départ (ou départ alternatif) + progression × sets terminés.
+    public func amount(forSet setIndex: Int, useAlternate: Bool = false) -> Double {
+        let start = useAlternate ? (alternateValue ?? value) : value
+        return start + (progression ?? 0) * Double(max(0, setIndex))
+    }
+
+    /// Copie de l'étape avec la valeur du set `setIndex` (le reste est inchangé).
+    public func resolved(forSet setIndex: Int, useAlternate: Bool = false) -> Step {
+        var copy = self
+        copy.value = amount(forSet: setIndex, useAlternate: useAlternate)
+        return copy
     }
 }
