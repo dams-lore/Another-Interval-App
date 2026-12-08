@@ -1,0 +1,104 @@
+{
+  "name": "HYROX You Go, I Go",
+  "parts": [
+    {
+      "title": "AMRAP 15'",
+      "format": "amrap",
+      "cap_time": 900,
+      "rounds": null,
+      "interval_seconds": null,
+      "steps": [
+        {
+          "type": "reps",
+          "movement": "Bike",
+          "value": 10,
+          "unit": "cal",
+          "weight": null,
+          "notes": "H/F : 8/10"
+        },
+        {
+          "type": "reps",
+          "movement": "Jump Lunges",
+          "value": 20,
+          "unit": null,
+          "weight": null,
+          "notes": null
+        },
+        {
+          "type": "reps",
+          "movement": "Shuttle Run",
+          "value": 6,
+          "unit": null,
+          "weight": null,
+          "notes": null
+        },
+        {
+          "type": "distance",
+          "movement": "One Arm KB Farmer Carry",
+          "value": 10,
+          "unit": "m",
+          "weight": null,
+          "notes": null
+        }
+      ]
+    },
+    {
+      "title": "Repos",
+      "format": "intervals",
+      "cap_time": null,
+      "rounds": 1,
+      "interval_seconds": null,
+      "steps": [
+        {
+          "type": "time",
+          "movement": "Repos",
+          "value": 180,
+          "unit": "s",
+          "weight": null,
+          "notes": null
+        }
+      ]
+    },
+    {
+      "title": "AMRAP 15'",
+      "format": "amrap",
+      "cap_time": 900,
+      "rounds": null,
+      "interval_seconds": null,
+      "steps": [
+        {
+          "type": "reps",
+          "movement": "Row",
+          "value": 10,
+          "unit": "cal",
+          "weight": null,
+          "notes": null
+        },
+        {
+          "type": "reps",
+          "movement": "Burpees Over Row",
+          "value": 8,
+          "unit": null,
+          "weight": null,
+          "notes": null
+        },
+        {
+          "type": "reps",
+          "movement": "KB Sumo Deadlift High Pull",
+          "value": 10,
+          "unit": null,
+          "weight": null,
+          "notes": null
+        },
+        {
+          "type": "reps",
+          "movement": "Wall Ball",
+          "value": 10,
+          "unit": null,
+          "weight": null,
+          "notes": null
+        }
+      ]
+    }
+  ]
+}

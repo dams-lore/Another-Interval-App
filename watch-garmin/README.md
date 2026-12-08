@@ -22,3 +22,14 @@ Montre -> phone : `{"type":"user_action","action":"pause"|"next_block"}`
 
 ## Reste à faire côté iOS
 Module natif Swift (ConnectIQ iOS SDK) pour parler à la montre via Garmin Connect. Voir le dossier racine du repo.
+
+
+## Protocole v2 — mode Every X
+
+Phone → watch (même type `workout_state`, champs en plus ; l'ancien format reste valide) :
+`{"type":"workout_state","mode":"everyx","setIndex":2,"setCount":6,"stepIndex":1,"stepCount":3,"stepTitle":"Row 500 m","remaining":183,"duration":300,"resting":false,"isPaused":false,"metrics":[{"l":"CAL","v":"12"},{"l":"PACE","v":"1:52"},{"l":"WATTS","v":"210"}]}`
+Les métriques sont déjà formatées par l'iPhone (max 3, la FC vient du capteur de la montre).
+
+Watch → phone : `{"type":"user_action","action":"step_done"|"undo"|"pause"|"next_block"}`.
+Gestes (mode Every X) : double tap = étape faite, double tap tout en haut = annuler, bouton = pause (un tap seul ne fait rien, pour éviter les erreurs). Idée pour plus tard : détecter le changement de mouvement avec l'accéléromètre de la montre.
+Test sans iPhone : dans le simulateur, toucher l'écran d'attente (« Waiting… ») lance une séance Every X factice.

@@ -1,0 +1,70 @@
+import ProjectDescription
+import ProjectDescriptionHelpers
+
+let project = Project(
+    name: "AnotherInterval",
+    packages: [
+        .local(path: "../../Packages/Domain"),
+        .local(path: "../../Packages/TimerEngine"),
+        .local(path: "../../Packages/DesignSystem"),
+        .local(path: "../../Packages/Platform"),
+        .local(path: "../../Packages/TestSupport"),
+        .local(path: "../../Packages/Backend"),
+        .local(path: "../../Packages/DataLayer"),
+        .local(path: "../../Packages/WearableGarmin"),
+        .local(path: "../../Packages/Features/FeaturePhotoImport"),
+        .local(path: "../../Packages/Features/FeatureWorkoutRun"),
+        // SDK de statistiques anonymes (copie locale : voir Packages/ThirdParty/TelemetryDeck/Package.swift).
+        .local(path: "../../Packages/ThirdParty/TelemetryDeck"),
+    ],
+    targets: [
+        .target(
+            name: "AnotherInterval",
+            destinations: .iOS,
+            product: .app,
+            bundleId: "app.anotherinterval.ios",
+            deploymentTargets: iOSDeploymentTarget,
+            infoPlist: .extendingDefault(with: [
+                "CFBundleDisplayName": "Another Interval",
+                "UILaunchScreen": [:],
+                "NSCameraUsageDescription": "Another Interval utilise l'appareil photo pour photographier le tableau ou la feuille de ta séance et la transformer en séance prête à lancer.",
+                "NSBluetoothAlwaysUsageDescription": "Another Interval se connecte à ton capteur de fréquence cardiaque, à ta montre ou à ton rameur Concept2 pour afficher et enregistrer tes données pendant la séance.",
+                // Retour de Garmin Connect après le choix de la montre.
+                "CFBundleURLTypes": [["CFBundleURLSchemes": ["app.anotherinterval.ios"]]],
+                "LSApplicationQueriesSchemes": ["gcm-ciq"],
+                "UIBackgroundModes": ["bluetooth-central"],
+                "TelemetryDeckAppID": "$(TELEMETRYDECK_APP_ID)",
+                "SupabaseHost": "$(SUPABASE_HOST)",
+                "SupabasePublishableKey": "$(SUPABASE_PUBLISHABLE_KEY)",
+            ]),
+            sources: ["Sources/**"],
+            resources: ["Resources/**"],
+            dependencies: [
+                .package(product: "Domain", type: .runtime),
+                .package(product: "TimerEngine", type: .runtime),
+                .package(product: "DesignSystem", type: .runtime),
+                .package(product: "Platform", type: .runtime),
+                .package(product: "Backend", type: .runtime),
+                .package(product: "DataLayer", type: .runtime),
+                .package(product: "WearableGarmin", type: .runtime),
+                .package(product: "FeaturePhotoImport", type: .runtime),
+                .package(product: "FeatureWorkoutRun", type: .runtime),
+                .package(product: "TelemetryDeck", type: .runtime),
+            ],
+            settings: appSettings(debug: "Config/Debug.xcconfig", release: "Config/Release.xcconfig")
+        ),
+        .target(
+            name: "AnotherIntervalTests",
+            destinations: .iOS,
+            product: .unitTests,
+            bundleId: "app.anotherinterval.ios.tests",
+            deploymentTargets: iOSDeploymentTarget,
+            sources: ["Tests/**"],
+            dependencies: [
+                .target(name: "AnotherInterval"),
+                .package(product: "TestSupport", type: .runtime),
+            ],
+            settings: appSettings(debug: "Config/Debug.xcconfig", release: "Config/Release.xcconfig")
+        ),
+    ]
+)

@@ -1,0 +1,79 @@
+import Foundation
+import Domain
+import Backend
+
+/// DTO de l'IA → entité `Workout` (le schéma externe ne fuit jamais hors de Backend / DataLayer).
+public enum WorkoutImportMapper {
+    public static func workout(from dto: WorkoutImportDTO, defaultName: String, now: Date) throws -> Workout {
+        let trimmedName = dto.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let name = trimmedName.isEmpty ? defaultName : trimmedName
+
+        // Séance composite : la première partie remplit les champs de la séance, les autres vont dans `followingParts`.
+        if let dtoParts = dto.parts, !dtoParts.isEmpty {
+            let parts = try dtoParts.map(part(from:))
+            let first = parts[0]
+            return Workout(
+                name: name,
+                format: first.format,
+                steps: first.steps,
+                capTime: first.capTime,
+                rounds: first.rounds,
+                intervalSeconds: first.intervalSeconds,
+                followingParts: Array(parts.dropFirst()),
+                source: .photoImport,
+                createdAt: now,
+                updatedAt: now
+            )
+        }
+
+        let flat = try part(from: WorkoutImportDTO.PartDTO(
+            format: dto.format, capTime: dto.capTime, rounds: dto.rounds, intervalSeconds: dto.intervalSeconds, steps: dto.steps
+        ))
+        return Workout(
+            name: name,
+            format: flat.format,
+            steps: flat.steps,
+            capTime: flat.capTime,
+            rounds: flat.rounds,
+            intervalSeconds: flat.intervalSeconds,
+            source: .photoImport,
+            createdAt: now,
+            updatedAt: now
+        )
+    }
+
+    private static func part(from dto: WorkoutImportDTO.PartDTO) throws -> WorkoutPart {
+        let format: WorkoutFormat
+        switch dto.format {
+        case "for_time": format = .forTime
+        case "amrap": format = .amrap
+        case "intervals": format = .intervals
+        case "emom": format = .emom
+        default: throw DomainError.validation("Format de séance inconnu : « \(dto.format) ».")
+        }
+
+        let steps = try dto.steps.map { step -> Step in
+            guard let type = StepType(rawValue: step.type) else {
+                throw DomainError.validation("Type de bloc inconnu : « \(step.type) ».")
+            }
+            var value = step.value
+            var unit = step.unit
+            // Les blocs chronométrés sont stockés en secondes dans le Domain.
+            if type == .time, unit == "min" {
+                value *= 60
+                unit = "s"
+            }
+            return Step(type: type, movement: step.movement, value: value, unit: unit, weight: step.weight, notes: step.notes)
+        }
+
+        let title = dto.title?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return WorkoutPart(
+            title: (title?.isEmpty ?? true) ? nil : title,
+            format: format,
+            steps: steps,
+            capTime: dto.capTime.flatMap { $0 > 0 ? $0 : nil },
+            rounds: dto.rounds.map { Int($0.rounded()) }.flatMap { $0 > 0 ? $0 : nil },
+            intervalSeconds: dto.intervalSeconds.flatMap { $0 > 0 ? $0 : nil }
+        )
+    }
+}

@@ -1,0 +1,84 @@
+import Foundation
+
+/// Réponse JSON de l'IA pour une séance (même structure que l'app Expo).
+public struct WorkoutImportDTO: Codable, Sendable, Equatable {
+    public struct StepDTO: Codable, Sendable, Equatable {
+        public var type: String
+        public var movement: String
+        public var value: Double
+        public var unit: String?
+        public var weight: Double?
+        public var notes: String?
+
+        public init(type: String, movement: String, value: Double, unit: String? = nil, weight: Double? = nil, notes: String? = nil) {
+            self.type = type
+            self.movement = movement
+            self.value = value
+            self.unit = unit
+            self.weight = weight
+            self.notes = notes
+        }
+    }
+
+    /// Une partie d'une séance composite (« AMRAP 15' », « Repos 3' », …).
+    public struct PartDTO: Codable, Sendable, Equatable {
+        public var title: String?
+        public var format: String
+        public var capTime: Double?
+        public var rounds: Double?
+        public var intervalSeconds: Double?
+        public var steps: [StepDTO]
+
+        enum CodingKeys: String, CodingKey {
+            case title, format, rounds, steps
+            case capTime = "cap_time"
+            case intervalSeconds = "interval_seconds"
+        }
+
+        public init(title: String? = nil, format: String, capTime: Double? = nil, rounds: Double? = nil, intervalSeconds: Double? = nil, steps: [StepDTO]) {
+            self.title = title
+            self.format = format
+            self.capTime = capTime
+            self.rounds = rounds
+            self.intervalSeconds = intervalSeconds
+            self.steps = steps
+        }
+    }
+
+    public var name: String?
+    public var format: String
+    public var capTime: Double?
+    public var rounds: Double?
+    public var intervalSeconds: Double?
+    public var steps: [StepDTO]
+    /// Séance composite : si présent et non vide, remplace les champs « à plat » ci-dessus.
+    public var parts: [PartDTO]?
+
+    enum CodingKeys: String, CodingKey {
+        case name, format, rounds, steps, parts
+        case capTime = "cap_time"
+        case intervalSeconds = "interval_seconds"
+    }
+
+    /// Tolérant : une réponse « en parties » n'a pas de `format` / `steps` à plat.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decodeIfPresent(String.self, forKey: .name)
+        format = try c.decodeIfPresent(String.self, forKey: .format) ?? ""
+        capTime = try c.decodeIfPresent(Double.self, forKey: .capTime)
+        rounds = try c.decodeIfPresent(Double.self, forKey: .rounds)
+        intervalSeconds = try c.decodeIfPresent(Double.self, forKey: .intervalSeconds)
+        steps = try c.decodeIfPresent([StepDTO].self, forKey: .steps) ?? []
+        parts = try c.decodeIfPresent([PartDTO].self, forKey: .parts)
+    }
+
+    public init(name: String? = nil, format: String, capTime: Double? = nil, rounds: Double? = nil, intervalSeconds: Double? = nil, steps: [StepDTO], parts: [PartDTO]? = nil) {
+        self.parts = parts
+        self.name = name
+        self.format = format
+        self.capTime = capTime
+        self.rounds = rounds
+        self.intervalSeconds = intervalSeconds
+        self.steps = steps
+    }
+}
