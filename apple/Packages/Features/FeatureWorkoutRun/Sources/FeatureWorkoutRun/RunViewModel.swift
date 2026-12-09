@@ -11,6 +11,8 @@ public final class RunViewModel {
     /// Exercice en cours dans le tour (AMRAP). Repart à 0 à chaque tour terminé.
     public private(set) var currentStepIndex = 0
 
+    /// Étapes dans l'ordre où on les fait (groupes répétés dépliés) : sert aux For Time à rounds.
+    private let expanded: [ExpandedStep]
     private var engine: TimerEngine
     private var detector = RunEventDetector()
     private let clock: any AppClock
@@ -49,6 +51,7 @@ public final class RunViewModel {
         self.location = location
         self.heartRate = heartRate
         self.workout = workout
+        self.expanded = workout.format == .forTime ? workout.expandedSteps : []
         self.clock = clock
         self.guidance = guidance
         self.onFinished = onFinished
@@ -137,10 +140,18 @@ public final class RunViewModel {
     // MARK: - Blocs effectués
 
     private var blockKey: Int {
-        isCyclic ? state.roundIndex * max(1, configuration.cycle.count) + state.blockIndex : state.roundsCompleted
+        if tracksRepeatSteps { return currentExpanded?.blockKey ?? 0 }
+        return isCyclic ? state.roundIndex * max(1, configuration.cycle.count) + state.blockIndex : state.roundsCompleted
     }
 
     private func blockInfo(for key: Int) -> (title: String, isRest: Bool, items: [BlockItem]) {
+        if tracksRepeatSteps {
+            let members = expanded.filter { $0.blockKey == key }
+            let steps = members.map { workout.steps[$0.stepIndex] }
+            let title = members.first?.round.map { "Round \($0) / \(members.first?.roundCount ?? $0)" }
+                ?? steps.first.map { StepFormat.line(for: $0, includeNotes: false) } ?? "Étape"
+            return (title, false, steps.filter { !$0.isRest }.map { BlockItem(step: $0) })
+        }
         let all = workout.steps.filter { !$0.isRest }.map { BlockItem(step: $0) }
         if isCyclic, !workout.steps.isEmpty {
             let step = workout.steps[key % workout.steps.count]
@@ -241,12 +252,29 @@ public final class RunViewModel {
     /// Chrono du haut : temps total écoulé.
     public var totalTimerText: String { RunFormat.elapsed(state.elapsed) }
 
+    /// For Time à rounds : on suit les étapes une par une (départ, rounds, arrivée).
+    private var tracksRepeatSteps: Bool { configuration.format == .forTime && !expanded.isEmpty && workout.hasRepeatGroups }
+
+    private var currentExpanded: ExpandedStep? {
+        guard tracksRepeatSteps else { return nil }
+        return expanded[min(currentStepIndex, expanded.count - 1)]
+    }
+
     public var roundText: String {
+        if tracksRepeatSteps {
+            guard let current = currentExpanded, let round = current.round, let count = current.roundCount else { return "—" }
+            return "R\(round)/\(count)"
+        }
         guard isCyclic else { return "R\(state.roundsCompleted + 1)" }
         return "R\(state.roundIndex + 1)/\(configuration.rounds)"
     }
 
     public var blockCounterText: String {
+        if tracksRepeatSteps, let current = currentExpanded {
+            if let round = current.round, let count = current.roundCount { return "ROUND \(round) / \(count)" }
+            let firstGroup = workout.steps.firstIndex { ($0.repeatCount ?? 1) > 1 } ?? 0
+            return current.stepIndex < firstGroup ? "DÉPART" : "ARRIVÉE"
+        }
         guard isCyclic else { return "ROUND \(state.roundsCompleted + 1)" }
         if configuration.format == .emom {
             return "INTERVALLE \(state.roundIndex + 1) / \(configuration.rounds)"
@@ -296,12 +324,19 @@ public final class RunViewModel {
     private var tracksSteps: Bool { configuration.format == .amrap && workout.steps.count > 1 }
 
     /// Exercice à surligner (`nil` si on ne suit pas les exercices un par un).
-    public var highlightedStepIndex: Int? { tracksSteps ? currentStepIndex : nil }
+    public var highlightedStepIndex: Int? {
+        if tracksRepeatSteps { return currentExpanded?.stepIndex }
+        return tracksSteps ? currentStepIndex : nil
+    }
 
     /// For Time sans tours : un seul tap pour dire « c'est fini » (pas un tap par répétition).
-    private var finishesOnTap: Bool { configuration.format == .forTime && (workout.rounds ?? 1) <= 1 }
+    private var finishesOnTap: Bool { configuration.format == .forTime && (workout.rounds ?? 1) <= 1 && !workout.hasRepeatGroups }
 
     public var advanceLabel: String {
+        if tracksRepeatSteps, let current = currentExpanded {
+            if currentStepIndex >= expanded.count - 1 { return "✓  Terminé" }
+            return current.round != nil && current.isLastOfRound ? "＋  Round terminé" : "✓  Exo suivant"
+        }
         if !isCyclic {
             if finishesOnTap { return "✓  Terminé" }
             guard tracksSteps else { return "＋  Tour" }
@@ -312,6 +347,10 @@ public final class RunViewModel {
 
     /// Bouton principal : bloc suivant (EMOM, fractionné) ou +1 tour (For Time, AMRAP).
     public func advance() {
+        if tracksRepeatSteps {
+            if currentStepIndex < expanded.count - 1 { currentStepIndex += 1 } else { stop() }
+            return
+        }
         if finishesOnTap {
             stop()
         } else if isCyclic {

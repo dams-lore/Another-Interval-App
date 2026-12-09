@@ -30,6 +30,7 @@ public enum StepFormat {
         if let offset = step.startOffset, offset > 0 { text += " · dès \(TimeFormat.short(offset))" }
         if let intensity = step.intensity { text += " à \(intensity.text)" }
         if let weight = step.weight { text += " (\(number(weight)) kg)" }
+        if let repeats = step.repeatCount, repeats > 1 { text += " ×\(repeats)" }
         if includeNotes, let notes = step.notes, !notes.isEmpty { text += " — \(notes)" }
         return text
     }

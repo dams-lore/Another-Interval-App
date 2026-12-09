@@ -313,6 +313,33 @@ enum DemoWorkoutFixture {
         #expect(model.mainTimerText == "00:05") // For Time : temps écoulé
     }
 
+    @Test func forTimeRoundsAreTrackedStepByStep() {
+        let clock = TestClock()
+        let workout = Workout(name: "Burn Fat", format: .forTime, steps: [
+            Step(type: .distance, movement: "Ski", value: 600, unit: "m"),
+            Step(type: .reps, movement: "Burpees", value: 4, repeatCount: 2),
+            Step(type: .reps, movement: "Goblet squats", value: 6, repeatCount: 2),
+            Step(type: .distance, movement: "Run", value: 300, unit: "m"),
+        ])
+        let model = RunViewModel(workout: workout, clock: clock, countdown: 0)
+        model.start()
+        #expect(model.highlightedStepIndex == 0)
+        model.advance()
+        #expect(model.highlightedStepIndex == 1)
+        #expect(model.blockCounterText == "ROUND 1 / 2")
+        model.advance()
+        #expect(model.highlightedStepIndex == 2)
+        model.advance()
+        #expect(model.highlightedStepIndex == 1)
+        #expect(model.blockCounterText == "ROUND 2 / 2")
+        model.advance()
+        model.advance()
+        #expect(model.highlightedStepIndex == 3)
+        #expect(!model.isFinished)
+        model.advance() // dernière étape : arrivée
+        #expect(model.isFinished)
+    }
+
     @Test func countdownIsFlaggedUntilGo() {
         let clock = TestClock()
         let workout = Workout(name: "HYROX", format: .amrap, steps: [Step(type: .reps, movement: "Bike", value: 10, unit: "cal")], capTime: 900)

@@ -94,7 +94,8 @@ public enum WorkoutImportMapper {
                 intensity: intensity, restRule: restRule,
                 startOffset: step.startSeconds.flatMap { $0 > 0 ? $0 : nil },
                 progression: step.progression.flatMap { $0 != 0 ? $0 : nil },
-                alternateValue: step.altValue.flatMap { $0 > 0 ? $0 : nil }
+                alternateValue: step.altValue.flatMap { $0 > 0 ? $0 : nil },
+                repeatCount: step.repeatCount.map { Int($0.rounded()) }.flatMap { $0 > 1 ? $0 : nil }
             )
         }
 

@@ -792,3 +792,34 @@ import Domain
     }
 }
 
+@Suite struct RoundGroupsTests {
+    private func burnFat() -> Workout {
+        Workout(name: "Burn Fat", format: .forTime, steps: [
+            Step(type: .distance, movement: "Ski", value: 600, unit: "m"),
+            Step(type: .reps, movement: "Burpees", value: 4, repeatCount: 3),
+            Step(type: .reps, movement: "Goblet squats", value: 6, repeatCount: 3),
+            Step(type: .distance, movement: "Run", value: 300, unit: "m"),
+        ])
+    }
+
+    @Test func withoutRepeatCountNothingIsExpanded() {
+        let workout = Workout(name: "Fran", format: .forTime, steps: [Step(type: .reps, movement: "Thrusters", value: 21)])
+        #expect(!workout.hasRepeatGroups)
+        #expect(workout.expandedSteps.map(\.stepIndex) == [0])
+    }
+
+    @Test func groupIsRepeatedBetweenStartAndEnd() {
+        let expanded = burnFat().expandedSteps
+        #expect(burnFat().hasRepeatGroups)
+        #expect(expanded.map(\.stepIndex) == [0, 1, 2, 1, 2, 1, 2, 3])
+        #expect(expanded.map(\.round) == [nil, 1, 1, 2, 2, 3, 3, nil])
+        #expect(expanded[1].roundCount == 3)
+        #expect(expanded.map(\.isLastOfRound) == [true, false, true, false, true, false, true, true])
+    }
+
+    @Test func eachRoundIsItsOwnBlock() {
+        let keys = burnFat().expandedSteps.map(\.blockKey)
+        #expect(keys == [0, 1, 1, 2, 2, 3, 3, 4])
+    }
+}
+
