@@ -44,30 +44,30 @@ struct EveryXSetupView: View {
 
     var body: some View {
         ZStack {
-            DS.Colors.backgroundGradient.ignoresSafeArea()
+            LiquidBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        BackButton(action: onClose)
+                        GlassIconButton("chevron.left", size: 40, action: onClose)
                         Spacer()
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         TitleField(text: Binding(get: { model.workout.name }, set: { model.rename($0) }))
                         Text("Touche le titre pour le modifier")
-                            .font(.system(size: 12)).foregroundStyle(DS.Colors.textTertiary)
+                            .font(.ds(12)).foregroundStyle(DS.Glass.muted)
                     }
 
                     card {
                         Text("MODIFIABLE AVANT LE DÉPART")
-                            .font(.system(size: 12, weight: .bold)).tracking(2)
-                            .foregroundStyle(DS.Colors.textSecondary)
+                            .font(.ds(12, .bold)).tracking(2)
+                            .foregroundStyle(DS.Glass.muted)
                         adjustRow("Intervalle", value: RunFormat.short(model.interval),
                                   minus: { model.adjustInterval(by: -30) }, plus: { model.adjustInterval(by: 30) })
                         if model.isOpenEnded {
                             HStack {
-                                Text("Sets").font(.system(size: 18, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                                Text("Sets").font(.ds(18, .bold)).foregroundStyle(DS.Glass.ink)
                                 Spacer()
-                                Text("jusqu'à l'échec").font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.Colors.textSecondary)
+                                Text("jusqu'à l'échec").font(.ds(16, .semibold)).foregroundStyle(DS.Glass.muted)
                             }
                         } else {
                             adjustRow("Sets", value: "\(model.setCount)",
@@ -84,19 +84,19 @@ struct EveryXSetupView: View {
 
                     card {
                         Text(model.workout.recapHeader)
-                            .font(.system(size: 12, weight: .bold)).tracking(2)
-                            .foregroundStyle(DS.Colors.textSecondary)
+                            .font(.ds(12, .bold)).tracking(2)
+                            .foregroundStyle(DS.Glass.muted)
                         ForEach(Array(model.stepLines.enumerated()), id: \.offset) { index, line in
                             HStack(spacing: 10) {
                                 Text("\(index + 1)")
-                                    .font(.system(size: 15, weight: .bold)).foregroundStyle(DS.Colors.textSecondary)
+                                    .font(.ds(15, .bold)).foregroundStyle(DS.Glass.muted)
                                     .frame(width: 18, alignment: .leading)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(line)
-                                        .font(.system(size: 22, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                                        .font(.ds(22, .bold)).foregroundStyle(DS.Glass.ink)
                                         .lineLimit(2).minimumScaleFactor(0.7)
                                     if let note = model.stepNote(at: index) {
-                                        Text(note).font(.system(size: 13)).foregroundStyle(DS.Colors.textSecondary)
+                                        Text(note).font(.ds(13)).foregroundStyle(DS.Glass.muted)
                                     }
                                 }
                                 Spacer(minLength: 4)
@@ -105,7 +105,7 @@ struct EveryXSetupView: View {
                             }
                         }
                         Text(model.explanationText)
-                            .font(.system(size: 14)).foregroundStyle(DS.Colors.textSecondary)
+                            .font(.ds(14)).foregroundStyle(DS.Glass.muted)
                     }
 
                     if model.heartRate != nil || model.erg != nil || model.wearable != nil {
@@ -119,10 +119,10 @@ struct EveryXSetupView: View {
                                 Button { watch.selectDevice() } label: {
                                     HStack {
                                         Text("⌚  Watch")
-                                            .font(.system(size: 18, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                                            .font(.ds(18, .bold)).foregroundStyle(DS.Glass.ink)
                                         Spacer()
                                         Text(watch.statusText)
-                                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(DS.Colors.accentPurple)
+                                            .font(.ds(15, .semibold)).foregroundStyle(DS.Glass.violetDark)
                                     }
                                 }
                                 .buttonStyle(.plain)
@@ -138,38 +138,38 @@ struct EveryXSetupView: View {
                     if model.erg != nil {
                         card {
                             Text("DONNÉES AFFICHÉES PENDANT LA SÉANCE")
-                                .font(.system(size: 12, weight: .bold)).tracking(2).foregroundStyle(DS.Colors.textSecondary)
+                                .font(.ds(12, .bold)).tracking(2).foregroundStyle(DS.Glass.muted)
                             HStack(spacing: 8) {
                                 ForEach(ErgMetric.allCases) { metric in
                                     let selected = model.displayMetrics.contains(metric)
                                     Button { model.toggleMetric(metric) } label: {
                                         Text(metric.title)
-                                            .font(.system(size: 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
-                                            .foregroundStyle(selected ? Color.white : DS.Colors.textSecondary)
+                                            .font(.ds(14, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                                            .foregroundStyle(selected ? Color.white : DS.Glass.muted)
                                             .padding(.horizontal, 12).padding(.vertical, 9)
-                                            .background(selected ? DS.Colors.textPrimary : Color.white.opacity(0.4), in: Capsule())
+                                            .background(selected ? DS.Glass.violet : Color.white.opacity(0.4), in: Capsule())
                                     }
                                 }
                             }
                             Text("Affichées seulement quand ton téléphone est relié à la machine de l'étape (Row, Ski, Bike). Sinon, tu valides au tap.")
-                                .font(.system(size: 13)).foregroundStyle(DS.Colors.textSecondary)
+                                .font(.ds(13)).foregroundStyle(DS.Glass.muted)
                         }
                     }
 
                     card {
                         HStack {
                             Text("Départ dans")
-                                .font(.system(size: 20, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                                .font(.ds(20, .bold)).foregroundStyle(DS.Glass.ink)
                                 .lineLimit(1).fixedSize()
                             Spacer(minLength: 12)
                             HStack(spacing: 4) {
                                 ForEach([5.0, 10.0], id: \.self) { seconds in
                                     Button { model.countdown = seconds } label: {
                                         Text("\(Int(seconds)) s")
-                                            .font(.system(size: 18, weight: .bold)).lineLimit(1).fixedSize()
-                                            .foregroundStyle(model.countdown == seconds ? Color.white : DS.Colors.textSecondary)
+                                            .font(.ds(18, .bold)).lineLimit(1).fixedSize()
+                                            .foregroundStyle(model.countdown == seconds ? Color.white : DS.Glass.muted)
                                             .padding(.horizontal, 18).padding(.vertical, 10)
-                                            .background(model.countdown == seconds ? DS.Colors.textPrimary : Color.clear,
+                                            .background(model.countdown == seconds ? DS.Glass.violet : Color.clear,
                                                         in: RoundedRectangle(cornerRadius: 16))
                                     }
                                 }
@@ -178,23 +178,23 @@ struct EveryXSetupView: View {
                             .background(Color.white.opacity(0.4), in: RoundedRectangle(cornerRadius: 20))
                         }
                         Text("Un tap à la fin de chaque étape : tu obtiens un temps par étape. Touche n'importe où sur l'écran.")
-                            .font(.system(size: 14)).foregroundStyle(DS.Colors.textSecondary)
+                            .font(.ds(14)).foregroundStyle(DS.Glass.muted)
                     }
 
                     Button { model.start() } label: {
                         Text("Démarrer")
-                            .font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
-                            .frame(maxWidth: .infinity).frame(height: 64)
-                            .background(DS.Colors.accentGreen, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
+                            .font(.ds(17, .heavy)).foregroundStyle(.white)
+                            .frame(maxWidth: .infinity).frame(height: 58)
+                            .glassCTA(radius: 29)
                     }
                     Button {
                         model.saveWorkout()
                         onClose()
                     } label: {
                         Text("Enregistrer sans lancer")
-                            .font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.Colors.textPrimary)
+                            .font(.ds(16, .semibold)).foregroundStyle(DS.Glass.ink)
                             .frame(maxWidth: .infinity).frame(height: 48)
-                            .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
+                            .glassCard(radius: 24, blur: false)
                     }
                 }
                 .padding(20)
@@ -229,18 +229,17 @@ struct EveryXSetupView: View {
         VStack(alignment: .leading, spacing: 14) { content() }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: 28))
-            .overlay(RoundedRectangle(cornerRadius: 28).stroke(DS.Colors.glassBorder, lineWidth: 1))
+            .glassCard(radius: 28)
     }
 
     private func adjustRow(_ title: String, value: String, minus: @escaping () -> Void, plus: @escaping () -> Void) -> some View {
         HStack(spacing: 10) {
             Text(title)
-                .font(.system(size: 20, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                .font(.ds(20, .bold)).foregroundStyle(DS.Glass.ink)
             Spacer()
             roundButton("−", action: minus)
             Text(value)
-                .font(.system(size: 22, weight: .heavy).monospacedDigit()).foregroundStyle(DS.Colors.textPrimary)
+                .font(.ds(22, .heavy).monospacedDigit()).foregroundStyle(DS.Glass.ink)
                 .frame(minWidth: 60)
             roundButton("+", action: plus)
         }
@@ -249,9 +248,9 @@ struct EveryXSetupView: View {
     private func roundButton(_ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(symbol)
-                .font(.system(size: 22, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                .font(.ds(22, .bold)).foregroundStyle(DS.Glass.ink)
                 .frame(width: 40, height: 40)
-                .background(Color.white.opacity(0.5), in: Circle())
+                .glassCard(radius: 20, blur: false)
         }
     }
 }

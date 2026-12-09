@@ -16,13 +16,13 @@ struct DevicePickerView: View {
 
     var body: some View {
         ZStack {
-            DS.Colors.backgroundGradient.ignoresSafeArea()
+            LiquidBackground()
             VStack(alignment: .leading, spacing: 16) {
-                BackButton(action: onClose)
+                GlassIconButton("chevron.left", size: 40, action: onClose)
                 Text(title)
-                    .font(.system(size: 30, weight: .heavy)).foregroundStyle(DS.Colors.textPrimary)
+                    .font(.ds(30, .heavy)).foregroundStyle(DS.Glass.ink)
                 Text(statusText)
-                    .font(.system(size: 15)).foregroundStyle(DS.Colors.textSecondary)
+                    .font(.ds(15)).foregroundStyle(DS.Glass.muted)
                 if source.state == .scanning || !source.devices.isEmpty {
                     ScrollView {
                         VStack(spacing: 10) {
@@ -31,12 +31,12 @@ struct DevicePickerView: View {
                                     source.connect(device)
                                 } label: {
                                     HStack {
-                                        Text(device.name).font(.system(size: 18, weight: .semibold)).foregroundStyle(DS.Colors.textPrimary)
+                                        Text(device.name).font(.ds(18, .semibold)).foregroundStyle(DS.Glass.ink)
                                         Spacer()
-                                        Text("Connecter").font(.system(size: 14, weight: .bold)).foregroundStyle(DS.Colors.accentPurple)
+                                        Text("Connecter").font(.ds(14, .bold)).foregroundStyle(DS.Glass.violetDark)
                                     }
                                     .padding(16)
-                                    .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.large))
+                                    .glassCard(radius: 24, blur: false)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -45,15 +45,15 @@ struct DevicePickerView: View {
                 }
                 if case .connected = source.state, let extraAction {
                     Button(extraAction.title, action: extraAction.action)
-                        .font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.Colors.accentPurple)
+                        .font(.ds(16, .semibold)).foregroundStyle(DS.Glass.violetDark)
                 }
                 if case .connected = source.state {
                     Button("Déconnecter") { source.disconnect() }
-                        .font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.Colors.accentError)
+                        .font(.ds(16, .semibold)).foregroundStyle(DS.Glass.zone5)
                 }
                 Spacer()
                 Text(help)
-                    .font(.system(size: 13)).foregroundStyle(DS.Colors.textTertiary)
+                    .font(.ds(13)).foregroundStyle(DS.Glass.muted)
             }
             .padding(20)
         }
@@ -85,10 +85,10 @@ struct DeviceRow: View {
         Button(action: onTap) {
             HStack {
                 Text(title)
-                    .font(.system(size: 18, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                    .font(.ds(18, .bold)).foregroundStyle(DS.Glass.ink)
                 Spacer()
                 Text(summary)
-                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(DS.Colors.accentPurple)
+                    .font(.ds(15, .semibold)).foregroundStyle(DS.Glass.violetDark)
             }
         }
         .buttonStyle(.plain)
