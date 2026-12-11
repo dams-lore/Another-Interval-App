@@ -50,3 +50,19 @@ public extension Workout {
         return out
     }
 }
+
+/// « You go, I go » : les rounds s'alternent. Round 1, 3, 5… = toi ; 2, 4, 6… = le partenaire.
+public struct PartnerTurn: Sendable, Equatable {
+    public let isMine: Bool
+    /// Numéro de ce tour parmi ceux de la même personne (1-based) et nombre total de ses tours.
+    public let ordinal: Int
+    public let total: Int
+
+    public init(round: Int, roundCount: Int) {
+        isMine = round % 2 == 1
+        ordinal = isMine ? (round + 1) / 2 : round / 2
+        total = isMine ? (roundCount + 1) / 2 : roundCount / 2
+    }
+
+    public var label: String { "\(isMine ? "À TOI" : "PARTENAIRE") \(ordinal)/\(total)" }
+}

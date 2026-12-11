@@ -271,7 +271,11 @@ public final class RunViewModel {
 
     public var blockCounterText: String {
         if tracksRepeatSteps, let current = currentExpanded {
-            if let round = current.round, let count = current.roundCount { return "ROUND \(round) / \(count)" }
+            if let round = current.round, let count = current.roundCount {
+                let base = "ROUND \(round) / \(count)"
+                guard workout.partnerMode == true else { return base }
+                return base + " · " + PartnerTurn(round: round, roundCount: count).label
+            }
             let firstGroup = workout.steps.firstIndex { ($0.repeatCount ?? 1) > 1 } ?? 0
             return current.stepIndex < firstGroup ? "DÉPART" : "ARRIVÉE"
         }
@@ -343,6 +347,22 @@ public final class RunViewModel {
             return currentStepIndex < workout.steps.count - 1 ? "✓  Exo suivant" : "＋  Tour terminé"
         }
         return currentBlockIsManual ? "✓  Bloc terminé" : "⏭  Skip"
+    }
+
+    /// Vrai si on peut revenir d'une étape (tap en trop) : seulement quand les exercices sont suivis un par un.
+    public var canUndo: Bool {
+        (tracksRepeatSteps || tracksSteps) && currentStepIndex > 0 && (state.phase == .running || state.phase == .paused)
+    }
+
+    /// Annule le dernier tap « exo suivant » ; le bloc d'historique quitté est ré-ouvert, pas dupliqué.
+    public func undo() {
+        guard canUndo else { return }
+        let before = blockKey
+        currentStepIndex -= 1
+        if blockKey != before, let previous = blocks.popLast() {
+            openBlock = (blockKey, previous.title, previous.isRest, previous.items, previous.start)
+        }
+        refresh()
     }
 
     /// Bouton principal : bloc suivant (EMOM, fractionné) ou +1 tour (For Time, AMRAP).

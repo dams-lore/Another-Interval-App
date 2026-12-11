@@ -100,6 +100,8 @@ public struct Workout: Sendable, Codable, Equatable, Identifiable {
     /// reprennent le niveau choisi (`variantIndex`).
     public var variants: [WorkoutVariant]
     public var variantIndex: Int?
+    /// « You go, I go » : les rounds s'alternent entre deux athlètes (écrit explicitement sur la séance).
+    public var partnerMode: Bool?
     public var source: WorkoutSource
     public var createdAt: Date
     public var updatedAt: Date
@@ -117,6 +119,7 @@ public struct Workout: Sendable, Codable, Equatable, Identifiable {
         followingParts: [WorkoutPart] = [],
         variants: [WorkoutVariant] = [],
         variantIndex: Int? = nil,
+        partnerMode: Bool? = nil,
         source: WorkoutSource = .manual,
         createdAt: Date = Date(),
         updatedAt: Date = Date(),
@@ -133,6 +136,7 @@ public struct Workout: Sendable, Codable, Equatable, Identifiable {
         self.followingParts = followingParts
         self.variants = variants
         self.variantIndex = variantIndex
+        self.partnerMode = partnerMode
         self.source = source
         self.createdAt = createdAt
         self.updatedAt = updatedAt
@@ -152,6 +156,7 @@ public struct Workout: Sendable, Codable, Equatable, Identifiable {
         followingParts = try c.decodeIfPresent([WorkoutPart].self, forKey: .followingParts) ?? []
         variants = try c.decodeIfPresent([WorkoutVariant].self, forKey: .variants) ?? []
         variantIndex = try c.decodeIfPresent(Int.self, forKey: .variantIndex)
+        partnerMode = try c.decodeIfPresent(Bool.self, forKey: .partnerMode)
         source = try c.decode(WorkoutSource.self, forKey: .source)
         createdAt = try c.decode(Date.self, forKey: .createdAt)
         updatedAt = try c.decode(Date.self, forKey: .updatedAt)
@@ -165,6 +170,29 @@ public struct Workout: Sendable, Codable, Equatable, Identifiable {
     }
 
     public var isMultiPart: Bool { !followingParts.isEmpty }
+
+    /// Vrai si le texte annonce explicitement un relais à deux (« You go, I go »).
+    public static func announcesPartnerWork(_ text: String) -> Bool {
+        let lowered = text.lowercased().replacingOccurrences(of: "’", with: "'")
+        return lowered.contains("you go") && lowered.contains("i go")
+    }
+
+    /// Remplace toutes les parties (la première redevient les champs de la séance). Les niveaux sont retirés :
+    /// la séance modifiée devient celle que l'athlète a corrigée.
+    public func replacingParts(_ newParts: [WorkoutPart]) -> Workout {
+        guard let first = newParts.first else { return self }
+        var copy = self
+        copy.format = first.format
+        copy.steps = first.steps
+        copy.capTime = first.capTime
+        copy.rounds = first.rounds
+        copy.intervalSeconds = first.intervalSeconds
+        copy.followingParts = Array(newParts.dropFirst())
+        copy.variants = []
+        copy.variantIndex = nil
+        copy.updatedAt = Date()
+        return copy
+    }
 
     public var hasVariants: Bool { variants.count > 1 }
 

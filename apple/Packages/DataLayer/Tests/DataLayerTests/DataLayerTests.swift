@@ -74,6 +74,14 @@ import TestSupport
         try workout.validate()
     }
 
+    @Test func partnerModeOnlyWhenYouGoIGoIsWritten() throws {
+        let steps: [WorkoutImportDTO.StepDTO] = [.init(type: "reps", movement: "Burpees", value: 4)]
+        let partner = try WorkoutImportMapper.workout(from: WorkoutImportDTO(name: "Burn Fat – You go, I go", format: "for_time", steps: steps), defaultName: "WOD", now: now)
+        let solo = try WorkoutImportMapper.workout(from: WorkoutImportDTO(name: "Burn Fat", format: "for_time", steps: steps), defaultName: "WOD", now: now)
+        #expect(partner.partnerMode == true)
+        #expect(solo.partnerMode == nil)
+    }
+
     @Test func mapsRepeatCountOnlyAboveOne() throws {
         let dto = WorkoutImportDTO(name: "Burn Fat", format: "for_time", steps: [
             .init(type: "distance", movement: "Ski", value: 600, unit: "m"),
