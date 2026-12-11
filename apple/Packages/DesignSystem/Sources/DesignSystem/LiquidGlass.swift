@@ -81,26 +81,23 @@ public struct Halo: Sendable, Equatable {
     public static let summary = trio(10, 420, 820) + [Halo(x: -70, y: 1180, size: 240, color: b, opacity: 0.7)]
 }
 
-/// Fond beige + halos (dégradés radiaux : même rendu qu'un disque flou, bien moins coûteux).
+/// Fond des écrans : dégradé vertical mauve (bas) → beige (haut), sans halos (validé le 08/12).
+/// Le paramètre `halos` est conservé pour ne pas toucher aux écrans : il n'est plus dessiné.
 public struct LiquidBackground: View {
-    let halos: [Halo]
+    /// Étapes du dégradé, de haut en bas (beige → mauve), d'après le handoff Design.
+    public static let stops: [Gradient.Stop] = [
+        .init(color: Color(hex: 0xF0EFEB), location: 0.18),
+        .init(color: Color(hex: 0xE9E1EE), location: 0.45),
+        .init(color: Color(hex: 0xD3BFEA), location: 0.72),
+        .init(color: Color(hex: 0xB99BE0), location: 1.0),
+    ]
 
-    public init(halos: [Halo] = Halo.home) {
-        self.halos = halos
-    }
+    public init(halos: [Halo] = Halo.home) {}
 
     public var body: some View {
-        ZStack(alignment: .topLeading) {
+        ZStack {
             DS.Glass.background
-            ForEach(Array(halos.enumerated()), id: \.offset) { _, halo in
-                Circle()
-                    .fill(RadialGradient(
-                        colors: [halo.color.opacity(halo.opacity), halo.color.opacity(halo.opacity * 0.55), halo.color.opacity(0)],
-                        center: .center, startRadius: 0, endRadius: halo.size * 0.78
-                    ))
-                    .frame(width: halo.size * 1.56, height: halo.size * 1.56)
-                    .offset(x: halo.x - halo.size * 0.28, y: halo.y - halo.size * 0.28)
-            }
+            LinearGradient(stops: Self.stops, startPoint: .top, endPoint: .bottom)
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
@@ -149,11 +146,11 @@ public extension View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return self
             .background(shape.fill(LinearGradient(
-                colors: [Color(.sRGB, red: 112 / 255, green: 80 / 255, blue: 160 / 255, opacity: 0.9),
-                         Color(.sRGB, red: 150 / 255, green: 118 / 255, blue: 200 / 255, opacity: 0.62)],
+                colors: [Color(.sRGB, red: 118 / 255, green: 88 / 255, blue: 166 / 255, opacity: 0.74),
+                         Color(.sRGB, red: 160 / 255, green: 130 / 255, blue: 210 / 255, opacity: 0.5)],
                 startPoint: .topLeading, endPoint: .bottomTrailing)))
             .overlay(shape.strokeBorder(Color.white.opacity(0.7), lineWidth: 1))
-            .shadow(color: DS.Glass.violet.opacity(0.28), radius: 10, x: 0, y: 8)
+            .shadow(color: DS.Glass.violet.opacity(0.2), radius: 10, x: 0, y: 8)
     }
 }
 

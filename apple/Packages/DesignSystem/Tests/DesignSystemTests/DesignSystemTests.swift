@@ -47,4 +47,11 @@ import Testing
         #expect(DS.Tint.intervals.red == 58)
         #expect(DS.Tint.forTime.blue == 160)
     }
+
+    @MainActor @Test func backgroundIsAVerticalBeigeToMauveGradient() {
+        let stops = LiquidBackground.stops
+        #expect(stops.count == 4)
+        #expect(stops.map(\.location) == [0.18, 0.45, 0.72, 1.0])
+        #expect(stops.map(\.location) == stops.map(\.location).sorted())
+    }
 }
