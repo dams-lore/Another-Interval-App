@@ -821,5 +821,14 @@ import Domain
         let keys = burnFat().expandedSteps.map(\.blockKey)
         #expect(keys == [0, 1, 1, 2, 2, 3, 3, 4])
     }
+
+    @Test func roundCountIsShownOnceInTheHeaderNotOnEachLine() {
+        let workout = Workout(name: "Burn Fat", format: .forTime, steps: [
+            Step(type: .reps, movement: "Burpees", value: 4, repeatCount: 10),
+            Step(type: .reps, movement: "KB swings", value: 8, repeatCount: 10),
+        ], capTime: 660)
+        #expect(workout.recapHeader == "FOR TIME · CAP 11 MIN · 10 ROUNDS")
+        #expect(workout.recapLines == ["4 Burpees", "8 KB swings"])
+    }
 }
 
