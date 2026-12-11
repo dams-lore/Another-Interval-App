@@ -36,24 +36,24 @@ public struct WorkoutSetupView: View {
 
     public var body: some View {
         ZStack {
-            DS.Colors.backgroundGradient.ignoresSafeArea()
+            LiquidBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        BackButton(action: onClose)
+                        GlassIconButton("chevron.left", size: 40, action: onClose)
                         Spacer()
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         TitleField(text: Binding(get: { model.workout.name }, set: { model.rename($0) }))
                         Text("Touche le titre pour le modifier")
-                            .font(.system(size: 12)).foregroundStyle(DS.Colors.textTertiary)
+                            .font(.ds(12)).foregroundStyle(DS.Glass.muted)
                     }
 
                     if !model.rows.isEmpty {
                         card {
                             Text("MODIFIABLE AVANT LE DÉPART")
-                                .font(.system(size: 12, weight: .bold)).tracking(2)
-                                .foregroundStyle(DS.Colors.textSecondary)
+                                .font(.ds(12, .bold)).tracking(2)
+                                .foregroundStyle(DS.Glass.muted)
                             ForEach(model.rows) { row in
                                 adjustRow(row.title, value: row.value,
                                           minus: { model.adjust(row, by: -1) }, plus: { model.adjust(row, by: 1) })
@@ -64,25 +64,25 @@ public struct WorkoutSetupView: View {
                     ForEach(Array(model.sections.enumerated()), id: \.offset) { sectionIndex, section in
                         card {
                             Text(section.header)
-                                .font(.system(size: 12, weight: .bold)).tracking(2)
-                                .foregroundStyle(DS.Colors.textSecondary)
+                                .font(.ds(12, .bold)).tracking(2)
+                                .foregroundStyle(DS.Glass.muted)
                             ForEach(Array(section.lines.enumerated()), id: \.offset) { index, line in
                                 HStack(alignment: .top, spacing: 10) {
                                     Text("\(index + 1)")
-                                        .font(.system(size: 15, weight: .bold)).foregroundStyle(DS.Colors.textSecondary)
+                                        .font(.ds(15, .bold)).foregroundStyle(DS.Glass.muted)
                                         .frame(width: 18, alignment: .leading)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(line)
-                                            .font(.system(size: 22, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                                            .font(.ds(22, .bold)).foregroundStyle(DS.Glass.ink)
                                             .lineLimit(2).minimumScaleFactor(0.7)
                                         if let note = model.note(part: sectionIndex, step: index) {
-                                            Text(note).font(.system(size: 13)).foregroundStyle(DS.Colors.textSecondary)
+                                            Text(note).font(.ds(13)).foregroundStyle(DS.Glass.muted)
                                         }
                                     }
                                 }
                             }
                             if let footnote = section.footnote {
-                                Text(footnote).font(.system(size: 14)).foregroundStyle(DS.Colors.textSecondary)
+                                Text(footnote).font(.ds(14)).foregroundStyle(DS.Glass.muted)
                             }
                         }
                     }
@@ -98,10 +98,10 @@ public struct WorkoutSetupView: View {
                                 Button { watch.selectDevice() } label: {
                                     HStack {
                                         Text("⌚  Watch")
-                                            .font(.system(size: 18, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                                            .font(.ds(18, .bold)).foregroundStyle(DS.Glass.ink)
                                         Spacer()
                                         Text(watch.statusText)
-                                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(DS.Colors.accentPurple)
+                                            .font(.ds(15, .semibold)).foregroundStyle(DS.Glass.violetDark)
                                     }
                                 }
                                 .buttonStyle(.plain)
@@ -117,17 +117,17 @@ public struct WorkoutSetupView: View {
                     card {
                         HStack {
                             Text("Départ dans")
-                                .font(.system(size: 20, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                                .font(.ds(20, .bold)).foregroundStyle(DS.Glass.ink)
                                 .lineLimit(1).fixedSize()
                             Spacer(minLength: 12)
                             HStack(spacing: 4) {
                                 ForEach([5.0, 10.0], id: \.self) { seconds in
                                     Button { model.countdown = seconds } label: {
                                         Text("\(Int(seconds)) s")
-                                            .font(.system(size: 18, weight: .bold)).lineLimit(1).fixedSize()
-                                            .foregroundStyle(model.countdown == seconds ? Color.white : DS.Colors.textSecondary)
+                                            .font(.ds(18, .bold)).lineLimit(1).fixedSize()
+                                            .foregroundStyle(model.countdown == seconds ? Color.white : DS.Glass.muted)
                                             .padding(.horizontal, 18).padding(.vertical, 10)
-                                            .background(model.countdown == seconds ? DS.Colors.textPrimary : Color.clear,
+                                            .background(model.countdown == seconds ? DS.Glass.violet : Color.clear,
                                                         in: RoundedRectangle(cornerRadius: 16))
                                     }
                                 }
@@ -141,18 +141,18 @@ public struct WorkoutSetupView: View {
                         if let ready = model.readyWorkout { onStart(ready, model.countdown) }
                     } label: {
                         Text("Démarrer")
-                            .font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
-                            .frame(maxWidth: .infinity).frame(height: 64)
-                            .background(DS.Colors.accentGreen, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
+                            .font(.ds(17, .heavy)).foregroundStyle(.white)
+                            .frame(maxWidth: .infinity).frame(height: 58)
+                            .glassCTA(radius: 29)
                     }
                     Button {
                         if let ready = model.readyWorkout { onSave(ready) }
                         onClose()
                     } label: {
                         Text("Enregistrer sans lancer")
-                            .font(.system(size: 16, weight: .semibold)).foregroundStyle(DS.Colors.textPrimary)
+                            .font(.ds(16, .semibold)).foregroundStyle(DS.Glass.ink)
                             .frame(maxWidth: .infinity).frame(height: 48)
-                            .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: DS.Radius.medium))
+                            .glassCard(radius: 24, blur: false)
                     }
                 }
                 .padding(20)
@@ -187,19 +187,18 @@ public struct WorkoutSetupView: View {
         VStack(alignment: .leading, spacing: 14) { content() }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(DS.Colors.glass, in: RoundedRectangle(cornerRadius: 28))
-            .overlay(RoundedRectangle(cornerRadius: 28).stroke(DS.Colors.glassBorder, lineWidth: 1))
+            .glassCard(radius: 28)
     }
 
     private func adjustRow(_ title: String, value: String, minus: @escaping () -> Void, plus: @escaping () -> Void) -> some View {
         HStack(spacing: 10) {
             Text(title)
-                .font(.system(size: 20, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
-                .lineLimit(1).minimumScaleFactor(0.7)
+                .font(.ds(20, .bold)).foregroundStyle(DS.Glass.ink)
+                .lineLimit(2).minimumScaleFactor(0.8)
             Spacer()
             roundButton("−", action: minus)
             Text(value)
-                .font(.system(size: 22, weight: .heavy).monospacedDigit()).foregroundStyle(DS.Colors.textPrimary)
+                .font(.ds(22, .heavy).monospacedDigit()).foregroundStyle(DS.Glass.ink)
                 .frame(minWidth: 60)
             roundButton("+", action: plus)
         }
@@ -208,9 +207,9 @@ public struct WorkoutSetupView: View {
     private func roundButton(_ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(symbol)
-                .font(.system(size: 22, weight: .bold)).foregroundStyle(DS.Colors.textPrimary)
+                .font(.ds(22, .bold)).foregroundStyle(DS.Glass.ink)
                 .frame(width: 40, height: 40)
-                .background(Color.white.opacity(0.5), in: Circle())
+                .glassCard(radius: 20, blur: false)
         }
     }
 }
