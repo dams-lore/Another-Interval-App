@@ -313,6 +313,84 @@ enum DemoWorkoutFixture {
         #expect(model.mainTimerText == "00:05") // For Time : temps écoulé
     }
 
+    @Test func forTimeRoundsAreTrackedStepByStep() {
+        let clock = TestClock()
+        let workout = Workout(name: "Burn Fat", format: .forTime, steps: [
+            Step(type: .distance, movement: "Ski", value: 600, unit: "m"),
+            Step(type: .reps, movement: "Burpees", value: 4, repeatCount: 2),
+            Step(type: .reps, movement: "Goblet squats", value: 6, repeatCount: 2),
+            Step(type: .distance, movement: "Run", value: 300, unit: "m"),
+        ])
+        let model = RunViewModel(workout: workout, clock: clock, countdown: 0)
+        model.start()
+        #expect(model.highlightedStepIndex == 0)
+        model.advance()
+        #expect(model.highlightedStepIndex == 1)
+        #expect(model.blockCounterText == "ROUND 1 / 2")
+        model.advance()
+        #expect(model.highlightedStepIndex == 2)
+        model.advance()
+        #expect(model.highlightedStepIndex == 1)
+        #expect(model.blockCounterText == "ROUND 2 / 2")
+        model.advance()
+        model.advance()
+        #expect(model.highlightedStepIndex == 3)
+        #expect(!model.isFinished)
+        model.advance() // dernière étape : arrivée
+        #expect(model.isFinished)
+    }
+
+    private func burnFatModel(_ clock: TestClock, partner: Bool = false) -> RunViewModel {
+        let workout = Workout(name: "Burn Fat", format: .forTime, steps: [
+            Step(type: .distance, movement: "Ski", value: 600, unit: "m"),
+            Step(type: .reps, movement: "Burpees", value: 4, repeatCount: 4),
+            Step(type: .reps, movement: "KB swings", value: 8, repeatCount: 4),
+            Step(type: .distance, movement: "Run", value: 300, unit: "m"),
+        ], partnerMode: partner ? true : nil)
+        return RunViewModel(workout: workout, clock: clock, countdown: 0)
+    }
+
+    @Test func partnerModeShowsWhoseTurnItIs() {
+        let model = burnFatModel(TestClock(), partner: true)
+        model.start()
+        model.advance() // départ -> round 1
+        #expect(model.blockCounterText == "ROUND 1 / 4 · À TOI 1/2")
+        model.advance()
+        model.advance() // round 2
+        #expect(model.blockCounterText == "ROUND 2 / 4 · PARTENAIRE 1/2")
+    }
+
+    @Test func withoutPartnerModeNoTurnIsShown() {
+        let model = burnFatModel(TestClock())
+        model.start()
+        model.advance()
+        #expect(model.blockCounterText == "ROUND 1 / 4")
+    }
+
+    @Test func undoGoesBackOneStepWithoutDuplicatingBlocks() {
+        let clock = TestClock()
+        let model = burnFatModel(clock)
+        model.start()
+        #expect(!model.canUndo)
+        clock.advance(by: 5); model.refresh()
+        model.advance(); model.refresh() // -> burpees r1
+        clock.advance(by: 5); model.refresh()
+        model.advance(); model.refresh() // -> swings r1
+        clock.advance(by: 5); model.refresh()
+        model.advance(); model.refresh() // -> burpees r2 (ferme le bloc du round 1)
+        #expect(model.highlightedStepIndex == 1)
+        #expect(model.blockCounterText == "ROUND 2 / 4")
+        #expect(model.canUndo)
+        model.undo() // retour sur swings r1 : le bloc du round 1 est ré-ouvert
+        #expect(model.highlightedStepIndex == 2)
+        #expect(model.blockCounterText == "ROUND 1 / 4")
+        clock.advance(by: 5); model.refresh()
+        model.stop()
+        let titles = model.blocks.map(\.title)
+        #expect(titles.filter { $0 == "Round 1 / 4" }.count == 1)
+        #expect(!titles.contains("Round 2 / 4"))
+    }
+
     @Test func countdownIsFlaggedUntilGo() {
         let clock = TestClock()
         let workout = Workout(name: "HYROX", format: .amrap, steps: [Step(type: .reps, movement: "Bike", value: 10, unit: "cal")], capTime: 900)

@@ -74,7 +74,15 @@ Exemple 6 — « RX : 4 sets de 30 Double under + 10 Unbroken Chest to bar, repo
 Exemple 5 — « EMOM as long as possible : min 1-2-3 : 42/30 cal Row ; min 4-5 : 20 Burpees ; ajoute 2 cal et 2 burpees à chaque set réussi » (Every 5:00 sans limite de sets, progressif).
 {"name":"Dark Zone Burpees And Row","parts":[{"title":null,"format":"emom","cap_time":null,"rounds":null,"interval_seconds":300,"steps":[
   {"type":"reps","movement":"Row","value":42,"unit":"cal","weight":null,"notes":"H/F : 42/30 cal","start_seconds":0,"progression":2,"alt_value":30},
-  {"type":"reps","movement":"Burpees","value":20,"unit":null,"weight":null,"notes":null,"start_seconds":180,"progression":2,"alt_value":null}]}]}`;
+  {"type":"reps","movement":"Burpees","value":20,"unit":null,"weight":null,"notes":null,"start_seconds":180,"progression":2,"alt_value":null}]}]}
+
+Exemple 7 — « FOR TIME 11' : 600 m Ski, puis 10 rounds de 4 burpees + 6 goblet squats + 8 KB swings, puis 300 m Run » (rounds répétés dans un For Time).
+{"name":"Burn Fat – You go, I go","parts":[{"title":"For Time 11'","format":"for_time","cap_time":660,"rounds":null,"interval_seconds":null,"steps":[
+  {"type":"distance","movement":"Ski","value":600,"unit":"m","weight":null,"notes":null,"repeat_count":null},
+  {"type":"reps","movement":"Burpees","value":4,"unit":null,"weight":null,"notes":null,"repeat_count":10},
+  {"type":"reps","movement":"Goblet squats","value":6,"unit":null,"weight":null,"notes":null,"repeat_count":10},
+  {"type":"reps","movement":"KB swings","value":8,"unit":null,"weight":null,"notes":null,"repeat_count":10},
+  {"type":"distance","movement":"Run","value":300,"unit":"m","weight":null,"notes":null,"repeat_count":null}]}]}`;
 
 function prompt(today: string): string {
   return `Analyse cette image d'un workout fitness et extrais les informations. Réponds UNIQUEMENT avec un objet JSON valide, sans texte ni backticks, avec cette structure exacte:
@@ -101,7 +109,8 @@ function prompt(today: string): string {
           "rest_factor": <repos = temps de travail du bloc précédent × ce facteur (1 = même temps), sinon null>,
           "start_seconds": <emom seulement : seconde de l'intervalle où ce bloc démarre (« minutes 4-5 » d'un Every 5:00 => 180), sinon null>,
           "progression": <emom seulement : valeur ajoutée à ce bloc à chaque set réussi (« +2 cal / +2 burpees » => 2), sinon null>,
-          "alt_value": <emom seulement : valeur de départ alternative quand le tableau donne H/F ou RX/Scaled (ex: 42/30 => value 42, alt_value 30), sinon null>
+          "alt_value": <emom seulement : valeur de départ alternative quand le tableau donne H/F ou RX/Scaled (ex: 42/30 => value 42, alt_value 30), sinon null>,
+          "repeat_count": <for_time seulement : N si ce step fait partie d'un groupe de rounds répété N fois (« x10 [4 burpees, 6 squats, 8 swings] » => N = 10 sur chacun des 3 steps), sinon null>
         }
       ]
     }
@@ -117,6 +126,7 @@ Règles par format:
 - "for_time" : séquence à finir le plus vite possible
 - "amrap" : time cap avec objectif max de rounds / passages (« max de passages aux exercices et reps indiqués »)
 - "emom" pour « Every X:XX x N », « EMOM », « E2MOM », « every X minutes » : rounds = N, interval_seconds = durée de X en secondes (ex: « Every 5:00 x 6 sets » => rounds 6, interval_seconds 300). Les steps sont TOUT ce qu'il faut faire pendant UN intervalle, dans l'ordre. Si le nombre de sets n'est PAS écrit (« as long as possible », « jusqu'à l'échec », « max de sets », « add X every set ») : rounds = null (la séance s'arrête au premier set raté) ; sinon rounds est TOUJOURS un nombre. Quand des minutes précises sont données (« min 1-2-3 » puis « min 4-5 » dans un Every 5:00), chaque step reçoit start_seconds (0 puis 180) ; la durée de chaque bloc n'est PAS fixée : le bloc suivant démarre à son heure même si le précédent est fini plus tôt
+- Dans un "for_time" : « x10 rounds de [A, B, C] » entre un départ et une arrivée (ex. 600 m puis 10 rounds puis 300 m) => des steps dans l'ordre : le départ (repeat_count null), A, B, C consécutifs avec repeat_count = 10, puis l'arrivée (repeat_count null). Ne mets JAMAIS « x10 rounds » dans notes.
 - "intervals" : répétitions de work/rest/rounds
 Règles des steps:
 - Pour les reps: type="reps", pas d'unit

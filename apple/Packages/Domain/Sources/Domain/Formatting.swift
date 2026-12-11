@@ -71,7 +71,9 @@ public extension Workout {
         case .amrap:
             return "AMRAP \(Int((capTime ?? 0) / 60)) MIN"
         case .forTime:
-            return capTime.map { "FOR TIME · CAP \(Int($0 / 60)) MIN" } ?? "FOR TIME"
+            var header = capTime.map { "FOR TIME · CAP \(Int($0 / 60)) MIN" } ?? "FOR TIME"
+            if let rounds = steps.compactMap(\.repeatCount).max(), rounds > 1 { header += " · \(rounds) ROUNDS" }
+            return header
         case .intervals:
             return "FRACTIONNÉ · \(setCount) TOURS"
         }

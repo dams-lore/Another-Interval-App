@@ -74,6 +74,26 @@ import TestSupport
         try workout.validate()
     }
 
+    @Test func partnerModeOnlyWhenYouGoIGoIsWritten() throws {
+        let steps: [WorkoutImportDTO.StepDTO] = [.init(type: "reps", movement: "Burpees", value: 4)]
+        let partner = try WorkoutImportMapper.workout(from: WorkoutImportDTO(name: "Burn Fat – You go, I go", format: "for_time", steps: steps), defaultName: "WOD", now: now)
+        let solo = try WorkoutImportMapper.workout(from: WorkoutImportDTO(name: "Burn Fat", format: "for_time", steps: steps), defaultName: "WOD", now: now)
+        #expect(partner.partnerMode == true)
+        #expect(solo.partnerMode == nil)
+    }
+
+    @Test func mapsRepeatCountOnlyAboveOne() throws {
+        let dto = WorkoutImportDTO(name: "Burn Fat", format: "for_time", steps: [
+            .init(type: "distance", movement: "Ski", value: 600, unit: "m"),
+            .init(type: "reps", movement: "Burpees", value: 4, repeatCount: 10),
+            .init(type: "reps", movement: "KB swings", value: 8, repeatCount: 1),
+        ])
+        let workout = try WorkoutImportMapper.workout(from: dto, defaultName: "WOD", now: now)
+        #expect(workout.steps[0].repeatCount == nil)
+        #expect(workout.steps[1].repeatCount == 10)
+        #expect(workout.steps[2].repeatCount == nil)
+    }
+
     @Test func mapsProgressiveOpenEndedEveryX() throws {
         let dto = WorkoutImportDTO(name: "Dark Zone", format: "emom", rounds: nil, intervalSeconds: 300, steps: [
             .init(type: "reps", movement: "Row", value: 42, unit: "cal", startSeconds: 0, progression: 2, altValue: 30),

@@ -20,6 +20,8 @@ public struct WorkoutImportDTO: Codable, Sendable, Equatable {
         public var progression: Double?
         /// Every X : valeur de départ alternative (ex. 30 au lieu de 42).
         public var altValue: Double?
+        /// For Time : N si l'étape fait partie d'un groupe de rounds répété N fois (« ×10 »).
+        public var repeatCount: Double?
 
         enum CodingKeys: String, CodingKey {
             case type, movement, value, unit, weight, notes
@@ -29,9 +31,11 @@ public struct WorkoutImportDTO: Codable, Sendable, Equatable {
             case startSeconds = "start_seconds"
             case progression
             case altValue = "alt_value"
+            case repeatCount = "repeat_count"
         }
 
-        public init(type: String, movement: String, value: Double, unit: String? = nil, weight: Double? = nil, notes: String? = nil, intensityReference: String? = nil, intensityPercent: Double? = nil, restFactor: Double? = nil, startSeconds: Double? = nil, progression: Double? = nil, altValue: Double? = nil) {
+        public init(type: String, movement: String, value: Double, unit: String? = nil, weight: Double? = nil, notes: String? = nil, intensityReference: String? = nil, intensityPercent: Double? = nil, restFactor: Double? = nil, startSeconds: Double? = nil, progression: Double? = nil, altValue: Double? = nil, repeatCount: Double? = nil) {
+            self.repeatCount = repeatCount
             self.startSeconds = startSeconds
             self.progression = progression
             self.altValue = altValue

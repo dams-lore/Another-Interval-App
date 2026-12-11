@@ -5,6 +5,14 @@ import Backend
 /// DTO de l'IA → entité `Workout` (le schéma externe ne fuit jamais hors de Backend / DataLayer).
 public enum WorkoutImportMapper {
     public static func workout(from dto: WorkoutImportDTO, defaultName: String, now: Date) throws -> Workout {
+        var workout = try build(from: dto, defaultName: defaultName, now: now)
+        // Mode binôme : seulement quand « You go, I go » est écrit explicitement (nom ou titre d'une partie).
+        let titles = (dto.parts ?? []).compactMap(\.title) + (dto.variants ?? []).flatMap { $0.parts.compactMap(\.title) }
+        if ([workout.name] + titles).contains(where: Workout.announcesPartnerWork) { workout.partnerMode = true }
+        return workout
+    }
+
+    private static func build(from dto: WorkoutImportDTO, defaultName: String, now: Date) throws -> Workout {
         let trimmedName = dto.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let name = trimmedName.isEmpty ? defaultName : trimmedName
 
@@ -94,7 +102,8 @@ public enum WorkoutImportMapper {
                 intensity: intensity, restRule: restRule,
                 startOffset: step.startSeconds.flatMap { $0 > 0 ? $0 : nil },
                 progression: step.progression.flatMap { $0 != 0 ? $0 : nil },
-                alternateValue: step.altValue.flatMap { $0 > 0 ? $0 : nil }
+                alternateValue: step.altValue.flatMap { $0 > 0 ? $0 : nil },
+                repeatCount: step.repeatCount.map { Int($0.rounded()) }.flatMap { $0 > 1 ? $0 : nil }
             )
         }
 

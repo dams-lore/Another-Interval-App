@@ -4,7 +4,7 @@ import DesignSystem
 
 /// Détail d'une séance : titre modifiable, fiche, lancer, sessions déjà faites, suppression.
 struct WorkoutDetailView: View {
-    let workout: Workout
+    let initialWorkout: Workout
     let sessions: [SessionRecord]
     let onStart: (Workout) -> Void
     let onSave: (Workout) -> Void
@@ -14,6 +14,9 @@ struct WorkoutDetailView: View {
 
     @State private var name: String
     @State private var confirmDelete = false
+    @State private var isEditing = false
+    /// Séance après correction à la main (remplace celle reçue tant que la fiche est ouverte).
+    @State private var edited: Workout?
     @State private var openedSession: SessionRecord?
     /// Niveau choisi (RX, Inter +…) quand la séance en propose plusieurs.
     @State private var variantIndex: Int
@@ -27,7 +30,7 @@ struct WorkoutDetailView: View {
         onRedo: @escaping (SessionRecord) -> Void,
         onClose: @escaping () -> Void
     ) {
-        self.workout = workout
+        self.initialWorkout = workout
         self.sessions = sessions
         self.onStart = onStart
         self.onSave = onSave
@@ -37,6 +40,8 @@ struct WorkoutDetailView: View {
         _name = State(initialValue: workout.name)
         _variantIndex = State(initialValue: workout.selectedVariant)
     }
+
+    private var workout: Workout { edited ?? initialWorkout }
 
     /// La séance avec le niveau choisi appliqué.
     private var shown: Workout { workout.hasVariants ? workout.selectingVariant(at: variantIndex) : workout }
@@ -50,6 +55,7 @@ struct WorkoutDetailView: View {
                         GlassIconButton("chevron.left", size: 40) { commitName(); onClose() }
                         Spacer()
                         Menu {
+                            Button("Modifier la séance", systemImage: "pencil") { commitName(); isEditing = true }
                             Button("Supprimer cette séance", systemImage: "trash", role: .destructive) { confirmDelete = true }
                         } label: {
                             Image(systemName: "ellipsis")
@@ -95,6 +101,20 @@ struct WorkoutDetailView: View {
             Button("Annuler", role: .cancel) {}
         } message: {
             Text("Ton historique de sessions reste conservé.")
+        }
+        .fullScreenCover(isPresented: $isEditing) {
+            WorkoutEditView(
+                workout: shown,
+                onSave: { updated in
+                    var saved = updated
+                    saved.name = current.name
+                    edited = saved
+                    variantIndex = 0
+                    onSave(saved)
+                    isEditing = false
+                },
+                onClose: { isEditing = false }
+            )
         }
         .fullScreenCover(item: $openedSession) { record in
             SessionDetailView(

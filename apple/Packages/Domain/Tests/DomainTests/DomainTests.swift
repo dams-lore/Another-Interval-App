@@ -792,3 +792,84 @@ import Domain
     }
 }
 
+@Suite struct RoundGroupsTests {
+    private func burnFat() -> Workout {
+        Workout(name: "Burn Fat", format: .forTime, steps: [
+            Step(type: .distance, movement: "Ski", value: 600, unit: "m"),
+            Step(type: .reps, movement: "Burpees", value: 4, repeatCount: 3),
+            Step(type: .reps, movement: "Goblet squats", value: 6, repeatCount: 3),
+            Step(type: .distance, movement: "Run", value: 300, unit: "m"),
+        ])
+    }
+
+    @Test func withoutRepeatCountNothingIsExpanded() {
+        let workout = Workout(name: "Fran", format: .forTime, steps: [Step(type: .reps, movement: "Thrusters", value: 21)])
+        #expect(!workout.hasRepeatGroups)
+        #expect(workout.expandedSteps.map(\.stepIndex) == [0])
+    }
+
+    @Test func groupIsRepeatedBetweenStartAndEnd() {
+        let expanded = burnFat().expandedSteps
+        #expect(burnFat().hasRepeatGroups)
+        #expect(expanded.map(\.stepIndex) == [0, 1, 2, 1, 2, 1, 2, 3])
+        #expect(expanded.map(\.round) == [nil, 1, 1, 2, 2, 3, 3, nil])
+        #expect(expanded[1].roundCount == 3)
+        #expect(expanded.map(\.isLastOfRound) == [true, false, true, false, true, false, true, true])
+    }
+
+    @Test func eachRoundIsItsOwnBlock() {
+        let keys = burnFat().expandedSteps.map(\.blockKey)
+        #expect(keys == [0, 1, 1, 2, 2, 3, 3, 4])
+    }
+
+    @Test func roundCountIsShownOnceInTheHeaderNotOnEachLine() {
+        let workout = Workout(name: "Burn Fat", format: .forTime, steps: [
+            Step(type: .reps, movement: "Burpees", value: 4, repeatCount: 10),
+            Step(type: .reps, movement: "KB swings", value: 8, repeatCount: 10),
+        ], capTime: 660)
+        #expect(workout.recapHeader == "FOR TIME · CAP 11 MIN · 10 ROUNDS")
+        #expect(workout.recapLines == ["4 Burpees", "8 KB swings"])
+    }
+
+    @Test func partnerTurnsAlternateBetweenTheTwoAthletes() {
+        let first = PartnerTurn(round: 1, roundCount: 10)
+        #expect(first.isMine && first.ordinal == 1 && first.total == 5)
+        let second = PartnerTurn(round: 2, roundCount: 10)
+        #expect(!second.isMine && second.ordinal == 1 && second.total == 5)
+        let ninth = PartnerTurn(round: 9, roundCount: 10)
+        #expect(ninth.isMine && ninth.ordinal == 5)
+        #expect(PartnerTurn(round: 10, roundCount: 10).label == "PARTENAIRE 5/5")
+        #expect(PartnerTurn(round: 1, roundCount: 3).total == 2) // 3 rounds : 2 pour toi, 1 pour lui
+    }
+
+    @Test func announcesPartnerWorkOnlyWhenWrittenExplicitly() {
+        #expect(Workout.announcesPartnerWork("BURN FAT – You go, I go"))
+        #expect(Workout.announcesPartnerWork("YOU GO, I GO"))
+        #expect(!Workout.announcesPartnerWork("Burn Fat"))
+    }
+
+    @Test func replacingPartsRebuildsTheWorkoutAndDropsLevels() {
+        var workout = burnFat()
+        workout.followingParts = [WorkoutPart(title: "Repos", format: .intervals, steps: [Step(type: .time, movement: "Repos", value: 90)], rounds: 1)]
+        workout.variants = [WorkoutVariant(label: "RX", format: .forTime, steps: workout.steps), WorkoutVariant(label: "Inter", format: .forTime, steps: workout.steps)]
+        var parts = workout.parts
+        parts[0].steps[1].repeatCount = 5
+        parts[0].steps[2].repeatCount = 5
+        parts[1].steps[0].value = 60
+        let edited = workout.replacingParts(parts)
+        #expect(edited.steps[1].repeatCount == 5)
+        #expect(edited.followingParts.first?.steps.first?.value == 60)
+        #expect(edited.variants.isEmpty)
+        #expect(edited.expandedSteps.count == 1 + 2 * 5 + 1)
+    }
+
+    @Test func partnerModeSurvivesEncodingAndOldRecordsDecode() throws {
+        var workout = burnFat()
+        #expect(workout.partnerMode == nil)
+        workout.partnerMode = true
+        let decoded = try JSONDecoder().decode(Workout.self, from: JSONEncoder().encode(workout))
+        #expect(decoded.partnerMode == true)
+        #expect(decoded.singlePart(at: 0).partnerMode == true)
+    }
+}
+

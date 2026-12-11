@@ -28,6 +28,9 @@ public struct Step: Sendable, Codable, Equatable, Identifiable {
     public var progression: Double?
     /// Every X : valeur de départ alternative (ex. 30 cal au lieu de 42), choisie avant le départ.
     public var alternateValue: Double?
+    /// For Time : les étapes consécutives qui portent le même `repeatCount` forment un groupe répété N fois
+    /// (« 600 m ski, ×10 [4 burpees, 6 squats, 8 swings], 300 m ski »).
+    public var repeatCount: Int?
 
     public init(
         id: UUID = UUID(),
@@ -44,7 +47,8 @@ public struct Step: Sendable, Codable, Equatable, Identifiable {
         restRule: RestRule? = nil,
         startOffset: TimeInterval? = nil,
         progression: Double? = nil,
-        alternateValue: Double? = nil
+        alternateValue: Double? = nil,
+        repeatCount: Int? = nil
     ) {
         self.id = id
         self.type = type
@@ -61,6 +65,7 @@ public struct Step: Sendable, Codable, Equatable, Identifiable {
         self.startOffset = startOffset
         self.progression = progression
         self.alternateValue = alternateValue
+        self.repeatCount = repeatCount
     }
 
     /// Vrai si la valeur change d'un set à l'autre ou si un départ alternatif existe.

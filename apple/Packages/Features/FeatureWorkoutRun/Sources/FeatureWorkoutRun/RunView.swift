@@ -228,6 +228,16 @@ public struct RunView: View {
                 HStack { Spacer(); pauseButton(gym: true) }
             } else {
                 HStack(spacing: 10) {
+                    if viewModel.canUndo {
+                        Button { viewModel.undo() } label: {
+                            Image(systemName: "arrow.uturn.backward")
+                                .font(.system(size: 22, weight: .bold))
+                                .foregroundStyle(gym ? Color.black : DS.Colors.textPrimary)
+                                .frame(width: gym ? 44 : 52, height: gym ? 52 : 64)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Annuler le dernier tap")
+                    }
                     bigButton(viewModel.advanceLabel, gym: gym) { viewModel.advance() }
                     pauseButton(gym: gym)
                 }
