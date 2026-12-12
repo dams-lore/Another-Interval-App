@@ -6,8 +6,13 @@
 // Pour les séparer : redéfinir ici SUPABASE_HOST et SUPABASE_PUBLISHABLE_KEY (ex. projet « staging »),
 // sans toucher à Release.xcconfig.
 
+// Bundle ID de la version AdHoc (installable à côté de Debug et Release).
+APP_BUNDLE_ID = app.anotherinterval.ios.adhoc
+
 // Condition de compilation « ADHOC » : permet #if ADHOC dans le code si besoin.
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) ADHOC
+// dSYM générés : nécessaires pour des crashs lisibles dans Crashlytics.
+DEBUG_INFORMATION_FORMAT = dwarf-with-dsym
 // Ton identifiant d'équipe Apple vient de Secrets.xcconfig (jamais commité, voir Secrets.example.xcconfig).
 DEVELOPMENT_TEAM =
 CODE_SIGN_STYLE = Automatic

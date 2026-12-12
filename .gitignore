@@ -62,3 +62,6 @@ apple/Tuist/.build/
 
 # Clé de développement de l'app native (jamais commitée)
 apple/Apps/iOSApp/Config/Secrets.xcconfig
+
+# Fichiers de configuration Firebase (un par configuration : Debug / AdHoc / Release)
+apple/Apps/iOSApp/Config/Firebase/GoogleService-Info-*.plist

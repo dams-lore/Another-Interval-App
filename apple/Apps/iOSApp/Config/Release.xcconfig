@@ -1,5 +1,11 @@
 // Réglages de la version Release : serveur de production à renseigner avant la bêta (projet Supabase « prod »).
+// Bundle ID de la version App Store.
+APP_BUNDLE_ID = app.anotherinterval.ios
 // Statistiques anonymes (TelemetryDeck) : identifiant public de l'app.
 TELEMETRYDECK_APP_ID = C2BD38CE-7B70-47DE-92B8-F45F5B575091
 SUPABASE_HOST = kxvwahwyvzialljddaes.supabase.co
 SUPABASE_PUBLISHABLE_KEY = sb_publishable_TrEORKmJhvdUgEc5etN_Jg_9H5cPYK1
+// Signature automatique ; ton identifiant d'équipe Apple vient de Secrets.xcconfig (jamais commité).
+DEVELOPMENT_TEAM =
+CODE_SIGN_STYLE = Automatic
+#include? "Secrets.xcconfig"
