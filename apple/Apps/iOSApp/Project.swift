@@ -19,7 +19,9 @@ let project = Project(
         // SDK de statistiques anonymes (copie locale : voir Packages/ThirdParty/TelemetryDeck/Package.swift).
         .local(path: "../../Packages/ThirdParty/TelemetryDeck"),
         // Crashlytics (rapports de crash). Pas de Firebase Analytics : les statistiques passent par TelemetryDeck.
-        .remote(url: "https://github.com/firebase/firebase-ios-sdk", requirement: .upToNextMajor(from: "13.3.0")),
+        // Firebase 12.x (Swift 6.1) : la CI tourne sur macos-15 (Xcode 16.4). Firebase 13.x exige Swift 6.2 (Xcode 26) :
+        // à relever quand la CI passera sur un runner avec Xcode 26.
+        .remote(url: "https://github.com/firebase/firebase-ios-sdk", requirement: .upToNextMajor(from: "12.19.0")),
     ],
     // Configurations du projet (les .xcconfig sont rattachés cible par cible, voir appSettings).
     settings: .settings(configurations: [
