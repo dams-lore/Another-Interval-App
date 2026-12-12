@@ -8,8 +8,19 @@ import Testing
         #expect(!CrashReporting.canStart(hasConfigFile: true, alreadyStarted: true))
     }
 
-    @Test func debugBuildsDoNotSendCrashes() {
+    @Test func debugBuildsDoNotSendCrashesByDefault() {
         #expect(!CrashReporting.shouldCollect(isDebugBuild: true))
         #expect(CrashReporting.shouldCollect(isDebugBuild: false))
+    }
+
+    @Test func debugBuildsCanOptInWithLaunchArgument() {
+        #expect(CrashReporting.shouldCollect(isDebugBuild: true, arguments: ["-crashlytics-debug"]))
+    }
+
+    @Test func testCrashExistsOnlyInDebugBuilds() {
+        let args = ["-crashlytics-crash-test"]
+        #expect(CrashReporting.shouldCrashForTest(isDebugBuild: true, arguments: args))
+        #expect(!CrashReporting.shouldCrashForTest(isDebugBuild: false, arguments: args))
+        #expect(!CrashReporting.shouldCrashForTest(isDebugBuild: true, arguments: []))
     }
 }
