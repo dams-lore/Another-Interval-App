@@ -3,6 +3,8 @@ import ProjectDescriptionHelpers
 
 let project = Project(
     name: "AnotherInterval",
+    // Les trois schemes (Debug, AdHoc, Release) sont déclarés à la main plus bas.
+    options: .options(automaticSchemesOptions: .disabled),
     packages: [
         .local(path: "../../Packages/Domain"),
         .local(path: "../../Packages/TimerEngine"),
@@ -17,6 +19,12 @@ let project = Project(
         // SDK de statistiques anonymes (copie locale : voir Packages/ThirdParty/TelemetryDeck/Package.swift).
         .local(path: "../../Packages/ThirdParty/TelemetryDeck"),
     ],
+    // Configurations du projet (les .xcconfig sont rattachés cible par cible, voir appSettings).
+    settings: .settings(configurations: [
+        .debug(name: "Debug"),
+        .release(name: "AdHoc"),
+        .release(name: "Release"),
+    ]),
     targets: [
         .target(
             name: "AnotherInterval",
@@ -52,7 +60,7 @@ let project = Project(
                 .package(product: "FeatureWorkoutRun", type: .runtime),
                 .package(product: "TelemetryDeck", type: .runtime),
             ],
-            settings: appSettings(debug: "Config/Debug.xcconfig", release: "Config/Release.xcconfig")
+            settings: appSettings(debug: "Config/Debug.xcconfig", adHoc: "Config/AdHoc.xcconfig", release: "Config/Release.xcconfig")
         ),
         .target(
             name: "AnotherIntervalTests",
@@ -65,7 +73,39 @@ let project = Project(
                 .target(name: "AnotherInterval"),
                 .package(product: "TestSupport", type: .runtime),
             ],
-            settings: appSettings(debug: "Config/Debug.xcconfig", release: "Config/Release.xcconfig")
+            settings: appSettings(debug: "Config/Debug.xcconfig", adHoc: "Config/AdHoc.xcconfig", release: "Config/Release.xcconfig")
+        ),
+    ],
+    schemes: [
+        .scheme(
+            name: "AnotherInterval-Debug",
+            shared: true,
+            buildAction: .buildAction(targets: ["AnotherInterval"]),
+            testAction: .targets(["AnotherIntervalTests"], configuration: "Debug"),
+            runAction: .runAction(configuration: "Debug"),
+            archiveAction: .archiveAction(configuration: "Debug"),
+            profileAction: .profileAction(configuration: "Release"),
+            analyzeAction: .analyzeAction(configuration: "Debug")
+        ),
+        .scheme(
+            name: "AnotherInterval-AdHoc",
+            shared: true,
+            buildAction: .buildAction(targets: ["AnotherInterval"]),
+            testAction: .targets(["AnotherIntervalTests"], configuration: "AdHoc"),
+            runAction: .runAction(configuration: "AdHoc"),
+            archiveAction: .archiveAction(configuration: "AdHoc"),
+            profileAction: .profileAction(configuration: "AdHoc"),
+            analyzeAction: .analyzeAction(configuration: "AdHoc")
+        ),
+        .scheme(
+            name: "AnotherInterval-Release",
+            shared: true,
+            buildAction: .buildAction(targets: ["AnotherInterval"]),
+            testAction: .targets(["AnotherIntervalTests"], configuration: "Release"),
+            runAction: .runAction(configuration: "Release"),
+            archiveAction: .archiveAction(configuration: "Release"),
+            profileAction: .profileAction(configuration: "Release"),
+            analyzeAction: .analyzeAction(configuration: "Release")
         ),
     ]
 )

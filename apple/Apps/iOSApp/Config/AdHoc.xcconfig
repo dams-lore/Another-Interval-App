@@ -1,0 +1,14 @@
+// Réglages de la version Ad Hoc : build optimisé (comme Release) distribué hors App Store
+// (testeurs enregistrés par UDID). Part de Release.xcconfig puis surcharge ce qui diffère.
+#include "Release.xcconfig"
+
+// Aujourd'hui AdHoc et Release pointent vers le même serveur Supabase.
+// Pour les séparer : redéfinir ici SUPABASE_HOST et SUPABASE_PUBLISHABLE_KEY (ex. projet « staging »),
+// sans toucher à Release.xcconfig.
+
+// Condition de compilation « ADHOC » : permet #if ADHOC dans le code si besoin.
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) ADHOC
+// Ton identifiant d'équipe Apple vient de Secrets.xcconfig (jamais commité, voir Secrets.example.xcconfig).
+DEVELOPMENT_TEAM =
+CODE_SIGN_STYLE = Automatic
+#include? "Secrets.xcconfig"
