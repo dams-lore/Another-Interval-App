@@ -55,7 +55,7 @@ jobs:
           echo "Simulateur : $SIM_ID"
           xcodebuild test \
             -workspace AnotherInterval.xcworkspace \
-            -scheme AnotherInterval \
+            -scheme AnotherInterval-Debug \
             -destination "platform=iOS Simulator,id=$SIM_ID" \
             -resultBundlePath build/result.xcresult \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log || STATUS=$?

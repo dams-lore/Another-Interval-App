@@ -15,7 +15,8 @@ public let strictSettings: Settings = .settings(
 public let iOSDeploymentTarget: DeploymentTargets = .iOS("18.0")
 
 /// Réglages de l'app : Swift 6 strict + un fichier .xcconfig par configuration (clés de dev hors du code).
-public func appSettings(debug: Path, release: Path) -> Settings {
+/// Trois configurations : Debug (dev), AdHoc (testeurs hors App Store), Release (App Store).
+public func appSettings(debug: Path, adHoc: Path, release: Path) -> Settings {
     .settings(
         base: [
             "SWIFT_VERSION": "6.0",
@@ -24,6 +25,7 @@ public func appSettings(debug: Path, release: Path) -> Settings {
         ],
         configurations: [
             .debug(name: "Debug", xcconfig: debug),
+            .release(name: "AdHoc", xcconfig: adHoc),
             .release(name: "Release", xcconfig: release),
         ]
     )
