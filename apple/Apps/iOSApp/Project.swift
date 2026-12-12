@@ -18,6 +18,8 @@ let project = Project(
         .local(path: "../../Packages/Features/FeatureWorkoutRun"),
         // SDK de statistiques anonymes (copie locale : voir Packages/ThirdParty/TelemetryDeck/Package.swift).
         .local(path: "../../Packages/ThirdParty/TelemetryDeck"),
+        // Crashlytics (rapports de crash). Pas de Firebase Analytics : les statistiques passent par TelemetryDeck.
+        .remote(url: "https://github.com/firebase/firebase-ios-sdk", requirement: .upToNextMajor(from: "13.3.0")),
     ],
     // Configurations du projet (les .xcconfig sont rattachés cible par cible, voir appSettings).
     settings: .settings(configurations: [
@@ -30,7 +32,7 @@ let project = Project(
             name: "AnotherInterval",
             destinations: .iOS,
             product: .app,
-            bundleId: "app.anotherinterval.ios",
+            bundleId: "$(APP_BUNDLE_ID)",
             deploymentTargets: iOSDeploymentTarget,
             infoPlist: .extendingDefault(with: [
                 "CFBundleDisplayName": "Another Interval",
@@ -38,8 +40,9 @@ let project = Project(
                 "NSCameraUsageDescription": "Another Interval utilise l'appareil photo pour photographier le tableau ou la feuille de ta séance et la transformer en séance prête à lancer.",
                 "NSLocationWhenInUseUsageDescription": "Another Interval utilise le GPS pendant tes blocs de course pour mesurer la distance parcourue et ta vitesse réelle.",
                 "NSBluetoothAlwaysUsageDescription": "Another Interval se connecte à ton capteur de fréquence cardiaque, à ta montre ou à ton rameur Concept2 pour afficher et enregistrer tes données pendant la séance.",
-                // Retour de Garmin Connect après le choix de la montre.
-                "CFBundleURLTypes": [["CFBundleURLSchemes": ["app.anotherinterval.ios"]]],
+                // Retour de Garmin Connect après le choix de la montre : un schéma par version (= bundle ID),
+                // pour que Garmin Connect rouvre la bonne app quand Debug, AdHoc et Release sont installées ensemble.
+                "CFBundleURLTypes": [["CFBundleURLSchemes": ["$(PRODUCT_BUNDLE_IDENTIFIER)"]]],
                 "LSApplicationQueriesSchemes": ["gcm-ciq"],
                 "UIBackgroundModes": ["bluetooth-central"],
                 "TelemetryDeckAppID": "$(TELEMETRYDECK_APP_ID)",
@@ -48,6 +51,10 @@ let project = Project(
             ]),
             sources: ["Sources/**"],
             resources: ["Resources/**"],
+            // Copie du GoogleService-Info de la configuration + envoi des dSYM à Crashlytics (dernière phase de build).
+            scripts: [
+                .post(path: "Scripts/firebase.sh", name: "Firebase (config + dSYM Crashlytics)", basedOnDependencyAnalysis: false),
+            ],
             dependencies: [
                 .package(product: "Domain", type: .runtime),
                 .package(product: "TimerEngine", type: .runtime),
@@ -59,6 +66,8 @@ let project = Project(
                 .package(product: "FeaturePhotoImport", type: .runtime),
                 .package(product: "FeatureWorkoutRun", type: .runtime),
                 .package(product: "TelemetryDeck", type: .runtime),
+                .package(product: "FirebaseCore", type: .runtime),
+                .package(product: "FirebaseCrashlytics", type: .runtime),
             ],
             settings: appSettings(debug: "Config/Debug.xcconfig", adHoc: "Config/AdHoc.xcconfig", release: "Config/Release.xcconfig")
         ),
@@ -66,7 +75,7 @@ let project = Project(
             name: "AnotherIntervalTests",
             destinations: .iOS,
             product: .unitTests,
-            bundleId: "app.anotherinterval.ios.tests",
+            bundleId: "$(APP_BUNDLE_ID).tests",
             deploymentTargets: iOSDeploymentTarget,
             sources: ["Tests/**"],
             dependencies: [

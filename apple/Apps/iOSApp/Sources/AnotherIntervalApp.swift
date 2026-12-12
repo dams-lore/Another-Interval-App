@@ -10,6 +10,10 @@ import WearableGarmin
 
 @main
 struct AnotherIntervalApp: App {
+    init() {
+        CrashReporting.start()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -28,8 +32,14 @@ enum AppConfig {
 
 /// Identifiant public TelemetryDeck (Info.plist) ; vide = pas de statistiques.
 extension AppConfig {
-    /// Schéma d'URL par lequel Garmin Connect rouvre l'app (déclaré dans Project.swift) et identifiant de l'app de la montre (watch-garmin/manifest.xml).
-    static let garminURLScheme = "app.anotherinterval.ios"
+    /// Schéma d'URL par lequel Garmin Connect rouvre l'app : le bundle ID de la version en cours (déclaré dans Project.swift).
+    static var garminURLScheme: String { urlScheme(forBundleIdentifier: Bundle.main.bundleIdentifier) }
+
+    static func urlScheme(forBundleIdentifier bundleIdentifier: String?) -> String {
+        bundleIdentifier ?? "app.anotherinterval.ios"
+    }
+
+    /// Identifiant de l'app de la montre (watch-garmin/manifest.xml) : le même pour toutes les versions de l'app iPhone.
     static let garminAppID = UUID(uuidString: "b7f361a8-07d8-46e0-8f4a-54ca7546e917")!
 
     static var telemetryAppID: String {

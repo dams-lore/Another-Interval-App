@@ -22,6 +22,8 @@ public func appSettings(debug: Path, adHoc: Path, release: Path) -> Settings {
             "SWIFT_VERSION": "6.0",
             "SWIFT_STRICT_CONCURRENCY": "complete",
             "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+            // Le script Firebase (Scripts/firebase.sh) copie un fichier dans l'app et lit les dSYM : incompatible avec le bac à sable des scripts.
+            "ENABLE_USER_SCRIPT_SANDBOXING": "NO",
         ],
         configurations: [
             .debug(name: "Debug", xcconfig: debug),
